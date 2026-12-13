@@ -47,7 +47,6 @@ const imageLightboxImg = document.querySelector("#image-lightbox-img");
 const imageLightboxCaption = document.querySelector("#image-lightbox-caption");
 const imageLightboxClose = document.querySelector("#image-lightbox-close");
 const ownerToolbar = document.querySelector("#owner-toolbar");
-const ownerLoginTrigger = document.querySelector("#owner-login-trigger");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
 const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
@@ -1604,18 +1603,51 @@ function openOwnerHoursModal() {
   ownerHoursModal.showModal();
 }
 
+function openOwnerAuthModal() {
+  setOwnerFormError(ownerAuthError, "");
+  if (ownerAuthModal) ownerAuthModal.showModal();
+}
+
+function handleOwnerTrigger() {
+  if (isOwnerMode) {
+    document.getElementById("owner-toolbar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    openOwnerAuthModal();
+  }
+}
+
+function checkOwnerHashTrigger() {
+  if (window.location.hash === "#owner") {
+    handleOwnerTrigger();
+  }
+}
+
 function initFirebaseStorefront() {
   applyShopHoursUpdate(loadInitialShopHours());
-  if (ownerLoginTrigger) {
-    ownerLoginTrigger.addEventListener("click", () => {
-      setOwnerFormError(ownerAuthError, "");
-      if (isOwnerMode && ownerToolbar) {
-        ownerToolbar.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  let logoTapCount = 0;
+  let logoTapTimer = null;
+  const brandLogo = document.getElementById("sawai-brand-logo");
+  if (brandLogo) {
+    brandLogo.addEventListener("click", (event) => {
+      event.preventDefault();
+      logoTapCount += 1;
+      clearTimeout(logoTapTimer);
+
+      if (logoTapCount >= 3) {
+        logoTapCount = 0;
+        handleOwnerTrigger();
         return;
       }
-      if (ownerAuthModal) ownerAuthModal.showModal();
+
+      logoTapTimer = setTimeout(() => {
+        logoTapCount = 0;
+      }, 1200);
     });
   }
+
+  checkOwnerHashTrigger();
+  window.addEventListener("hashchange", checkOwnerHashTrigger);
 
   if (ownerAuthForm) {
     ownerAuthForm.addEventListener("submit", async (event) => {
@@ -1970,8 +2002,8 @@ function initFirebaseStorefront() {
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
-    if (ownerLoginTrigger) {
-      ownerLoginTrigger.textContent = isOwnerMode ? "Owner Mode Active" : "Owner Login";
+    if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
+      ownerAuthModal.close();
     }
     renderMenu();
   });
