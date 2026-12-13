@@ -941,31 +941,8 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   background: #fdf0d1;
   border-color: #b78016;
 }
-.owner-inline-hours-btn[hidden] {
-  display: none;
-}
-
-.footer-install-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid rgba(243, 201, 105, 0.5);
-  border-radius: 999px;
-  color: #f3c969;
-  background: rgba(243, 201, 105, 0.12);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
-}
-.footer-install-btn:hover,
-.footer-install-btn:focus-visible {
-  border-color: #f3c969;
-  background: rgba(243, 201, 105, 0.22);
-}
-.footer-install-btn[hidden] {
+.owner-inline-hours-btn[hidden],
+.owner-toolbar-btn[hidden] {
   display: none;
 }
 

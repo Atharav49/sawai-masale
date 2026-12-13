@@ -2002,6 +2002,7 @@ function initFirebaseStorefront() {
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
+    updateInstallButtonVisibility();
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();
     }
@@ -2088,12 +2089,17 @@ if ("serviceWorker" in navigator) {
 let deferredInstallPrompt = null;
 const installAppBtn = document.getElementById("install-app-btn");
 
+function updateInstallButtonVisibility() {
+  const installBtn = document.getElementById("install-app-btn");
+  if (installBtn) {
+    installBtn.hidden = !(isOwnerMode && deferredInstallPrompt);
+  }
+}
+
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  if (installAppBtn) {
-    installAppBtn.hidden = false;
-  }
+  updateInstallButtonVisibility();
 });
 
 if (installAppBtn) {
@@ -2106,13 +2112,11 @@ if (installAppBtn) {
       console.warn("Install prompt error.", error);
     }
     deferredInstallPrompt = null;
-    installAppBtn.hidden = true;
+    updateInstallButtonVisibility();
   });
 }
 
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
-  if (installAppBtn) {
-    installAppBtn.hidden = true;
-  }
+  updateInstallButtonVisibility();
 });
