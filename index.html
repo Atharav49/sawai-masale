@@ -484,22 +484,28 @@
       <input id="owner-prod-name" name="name" type="text" placeholder="उदा. सवाई कोल्हापूरी मसाला" required maxlength="140">
       <label for="owner-prod-english">English Name</label>
       <input id="owner-prod-english" name="englishName" type="text" placeholder="e.g. Sawai Kolhapuri Masala" maxlength="140">
-      <div class="owner-form-grid">
-        <div>
-          <label for="owner-prod-category">Category <span>*</span></label>
-          <select id="owner-prod-category" name="category" required>
-            <option value="basic">Premium (basic)</option>
-            <option value="special">Spice Mix (special)</option>
-            <option value="whole">Whole Spices (whole)</option>
-            <option value="ground">Ground Spices (ground)</option>
-            <option value="kitchen">Chutneys &amp; Ingredients (kitchen)</option>
-            <option value="other">Other Products (other)</option>
-          </select>
+      <label for="owner-prod-category">Category <span>*</span></label>
+      <select id="owner-prod-category" name="category" required>
+        <option value="basic">Premium (basic)</option>
+        <option value="special">Spice Mix (special)</option>
+        <option value="whole">Whole Spices (whole)</option>
+        <option value="ground">Ground Spices (ground)</option>
+        <option value="kitchen">Chutneys &amp; Ingredients (kitchen)</option>
+        <option value="other">Other Products (other)</option>
+      </select>
+      <div class="owner-image-upload-group">
+        <label for="owner-product-image-file">Product Photo (Camera or Gallery)</label>
+        <div class="owner-image-preview-row">
+          <img id="owner-image-preview" src="assets/sawai-logo.png" alt="Product preview" class="owner-image-preview">
+          <div class="owner-image-actions">
+            <label for="owner-product-image-file" class="owner-upload-btn">
+              📷 Choose from Camera / Gallery
+            </label>
+            <input type="file" id="owner-product-image-file" accept="image/*" hidden>
+            <button type="button" id="owner-clear-image-btn" class="owner-clear-img-btn">Reset Image</button>
+          </div>
         </div>
-        <div>
-          <label for="owner-prod-image">Image Path / URL</label>
-          <input id="owner-prod-image" name="image" type="text" placeholder="assets/products/example.jpg" maxlength="300">
-        </div>
+        <input type="text" id="owner-product-image" name="image" placeholder="Or paste image path/URL (e.g., assets/products/new-masala.jpg)">
       </div>
       <div class="owner-sizes-section">
         <div class="owner-sizes-header">

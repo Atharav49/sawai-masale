@@ -1066,6 +1066,68 @@ body.is-owner-mode .site-header {
   display: grid;
   gap: 5px;
 }
+.owner-image-upload-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.owner-image-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+}
+.owner-image-preview {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid #d49b2a;
+  background: #fff;
+  padding: 4px;
+}
+.owner-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.owner-form .owner-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 14px;
+  background: #3b2313;
+  color: #f3c969;
+  border: 1px solid #d49b2a;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.owner-form .owner-upload-btn:hover,
+.owner-form .owner-upload-btn:focus-visible {
+  background: #4d2f1b;
+  border-color: #f3c969;
+}
+.owner-clear-img-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #f2e4ca;
+  background: transparent;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.owner-clear-img-btn:hover,
+.owner-clear-img-btn:focus-visible {
+  border-color: #f3c969;
+  background: rgba(255, 248, 235, 0.1);
+}
 .owner-sizes-section {
   display: grid;
   gap: 8px;

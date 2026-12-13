@@ -54,7 +54,10 @@ const ownerProductForm = document.querySelector("#owner-product-form");
 const ownerProdName = document.querySelector("#owner-prod-name");
 const ownerProdEnglish = document.querySelector("#owner-prod-english");
 const ownerProdCategory = document.querySelector("#owner-prod-category");
-const ownerProdImage = document.querySelector("#owner-prod-image");
+const ownerProdImage = document.querySelector("#owner-product-image");
+const ownerProductImageFile = document.querySelector("#owner-product-image-file");
+const ownerImagePreview = document.querySelector("#owner-image-preview");
+const ownerClearImageBtn = document.querySelector("#owner-clear-image-btn");
 const ownerSizesList = document.querySelector("#owner-sizes-list");
 const ownerAddSizeRowBtn = document.querySelector("#owner-add-size-row-btn");
 const ownerProdAvailable = document.querySelector("#owner-prod-available");
@@ -1335,10 +1338,59 @@ function buildUniqueVariantId(baseId, unit, takenIds) {
   return candidate;
 }
 
+function compressImageToDataURL(file, maxSize = 420, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      reject(new Error("Please choose a valid image file."));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Could not decode the selected image."));
+      img.onload = () => {
+        const longestSide = Math.max(img.width, img.height) || 1;
+        const scale = Math.min(1, maxSize / longestSide);
+        const targetWidth = Math.max(1, Math.round(img.width * scale));
+        const targetHeight = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas image compression is unavailable."));
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateOwnerImagePreview(src) {
+  if (!ownerImagePreview) return;
+  const trimmed = String(src || "").trim();
+  ownerImagePreview.onerror = () => {
+    ownerImagePreview.onerror = null;
+    ownerImagePreview.src = "assets/product-placeholder.svg";
+  };
+  ownerImagePreview.src = trimmed || "assets/sawai-logo.png";
+}
+
 function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
   if (!ownerProductModal || !ownerProductForm || !ownerSizesList) return;
   setOwnerFormError(ownerProductError, "");
   ownerSizesList.replaceChildren();
+  if (ownerProductImageFile) ownerProductImageFile.value = "";
 
   let focusInput = null;
   if (mode === "edit" && baseId) {
@@ -1354,6 +1406,7 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     ownerProdEnglish.value = primary.englishName || "";
     ownerProdCategory.value = primary.category || "basic";
     ownerProdImage.value = primary.image || "";
+    updateOwnerImagePreview(primary.image || "assets/product-placeholder.svg");
     ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
 
     matchingVariants.forEach((variant) => {
@@ -1371,6 +1424,8 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     }
     ownerProductForm.reset();
     ownerProdCategory.value = "basic";
+    ownerProdImage.value = "";
+    updateOwnerImagePreview("assets/sawai-logo.png");
     ownerProdAvailable.checked = true;
     focusInput = appendOwnerSizeRow();
   }
@@ -1509,6 +1564,38 @@ function initFirebaseStorefront() {
   if (ownerAddSizeRowBtn) {
     ownerAddSizeRowBtn.addEventListener("click", () => {
       appendOwnerSizeRow({}, { focus: true });
+    });
+  }
+
+  if (ownerProductImageFile) {
+    ownerProductImageFile.addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      setOwnerFormError(ownerProductError, "");
+      try {
+        const compressedDataUrl = await compressImageToDataURL(file, 420, 0.78);
+        ownerProdImage.value = compressedDataUrl;
+        updateOwnerImagePreview(compressedDataUrl);
+      } catch (error) {
+        console.error("Image compression failed.", error);
+        setOwnerFormError(ownerProductError, error.message || "Could not process the selected image.");
+        ownerProductImageFile.value = "";
+      }
+    });
+  }
+
+  if (ownerClearImageBtn) {
+    ownerClearImageBtn.addEventListener("click", () => {
+      if (ownerProductImageFile) ownerProductImageFile.value = "";
+      if (ownerProdImage) ownerProdImage.value = "";
+      updateOwnerImagePreview("assets/sawai-logo.png");
+      setOwnerFormError(ownerProductError, "");
+    });
+  }
+
+  if (ownerProdImage) {
+    ownerProdImage.addEventListener("input", () => {
+      updateOwnerImagePreview(ownerProdImage.value);
     });
   }
 
