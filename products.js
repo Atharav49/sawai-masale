@@ -347,6 +347,9 @@ const productDetails = {
   "dedhiya-asafoetida-powder": { image: "assets/products/dedhia-hing-brown-powder.jpg" }
 };
 
+window.getMenuSectionId = getMenuSectionId;
+window.SAWAI_CATEGORY_DESCRIPTIONS = Object.freeze(categoryDescriptions);
+
 window.SAWAI_PRODUCTS = Object.freeze(productDefinitions.flatMap(([baseId, name, category, units]) => {
   return units.map((unit, index) => {
     const unitSlug = unit.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

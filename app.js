@@ -1,3 +1,16 @@
+// Sawai Masale Firebase Web App configuration for Owner Login & live Firestore sync.
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBcFx8-F8hiwZme9xQ7L_FRVQZw9UinDMw",
+  authDomain: "sawai-masale.firebaseapp.com",
+  projectId: "sawai-masale",
+  storageBucket: "sawai-masale.firebasestorage.app",
+  messagingSenderId: "361978645401",
+  appId: "1:361978645401:web:210cd99d6dfb09fc5ea108",
+  measurementId: "G-FX9249DCR3"
+};
+
+const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
+
 const filterButtons = document.querySelectorAll(".filter-button");
 const menuSearchInput = document.querySelector("#menu-search-input");
 const voiceSearchButton = document.querySelector("#voice-search-button");
@@ -25,11 +38,37 @@ const imageLightbox = document.querySelector("#image-lightbox");
 const imageLightboxImg = document.querySelector("#image-lightbox-img");
 const imageLightboxCaption = document.querySelector("#image-lightbox-caption");
 const imageLightboxClose = document.querySelector("#image-lightbox-close");
+const ownerToolbar = document.querySelector("#owner-toolbar");
+const ownerLoginTrigger = document.querySelector("#owner-login-trigger");
+const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
+const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
+const ownerLogoutBtn = document.querySelector("#owner-logout-btn");
+const ownerAuthModal = document.querySelector("#owner-auth-modal");
+const ownerAuthForm = document.querySelector("#owner-auth-form");
+const ownerEmailInput = document.querySelector("#owner-email-input");
+const ownerPasswordInput = document.querySelector("#owner-password-input");
+const ownerAuthError = document.querySelector("#owner-auth-error");
+const ownerProductModal = document.querySelector("#owner-product-form-modal");
+const ownerProductModalTitle = document.querySelector("#owner-product-modal-title");
+const ownerProductForm = document.querySelector("#owner-product-form");
+const ownerProdName = document.querySelector("#owner-prod-name");
+const ownerProdEnglish = document.querySelector("#owner-prod-english");
+const ownerProdCategory = document.querySelector("#owner-prod-category");
+const ownerProdPack = document.querySelector("#owner-prod-pack");
+const ownerProdPrice = document.querySelector("#owner-prod-price");
+const ownerProdImage = document.querySelector("#owner-prod-image");
+const ownerProdAvailable = document.querySelector("#owner-prod-available");
+const ownerProductError = document.querySelector("#owner-product-error");
 const cartStorageKey = "sawai-masale-cart-v1";
 
-const products = window.SAWAI_PRODUCTS;
 const menuSections = window.SAWAI_MENU_SECTIONS;
-const productById = new Map(products.map((product) => [product.id, product]));
+let products = [];
+let productById = new Map();
+const productSearchIndex = new Map();
+let isOwnerMode = false;
+let firebaseAuth = null;
+let firestoreDb = null;
+let editingProductState = null;
 
 const SEARCH_SYNONYMS = {
   "कांदा": "kanda",
@@ -110,8 +149,53 @@ function normalizeSearchTokens(rawQuery, { stripGenericMasala = true } = {}) {
   return withoutFillers;
 }
 
-const productSearchIndex = new Map(
-  products.map((product) => {
+function normalizeCatalogProduct(raw, fallbackId) {
+  if (!raw || !raw.baseId || !raw.name) return null;
+  const category = raw.category || "other";
+  const unit = String(raw.unit || raw.packSize || "").trim() || "पॅक आकार पुष्टी बाकी";
+  const id = String(raw.id || fallbackId || "").trim();
+  if (!id) return null;
+  const menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
+    ? window.getMenuSectionId(raw.baseId, category)
+    : "other");
+  const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
+  return {
+    id,
+    baseId: String(raw.baseId),
+    name: String(raw.name),
+    englishName: raw.englishName ? String(raw.englishName) : "",
+    category,
+    menuSection,
+    image: raw.image ? String(raw.image) : "assets/product-placeholder.svg",
+    description: raw.description ? String(raw.description) : (descriptions[category] || ""),
+    price: typeof raw.price === "number" && !Number.isNaN(raw.price) ? raw.price : null,
+    unit,
+    available: raw.available === false ? false : (raw.available === true ? true : null),
+    sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : Number.MAX_SAFE_INTEGER
+  };
+}
+
+function loadInitialCatalog() {
+  try {
+    const cached = localStorage.getItem(LIVE_CATALOG_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const normalized = parsed.map((item) => normalizeCatalogProduct(item, item && item.id)).filter(Boolean);
+        if (normalized.length > 0) return normalized;
+      }
+    }
+  } catch (error) {
+    console.warn("Could not read cached live catalog; using bundled catalog.", error);
+  }
+  return window.SAWAI_PRODUCTS.map((item, index) => ({ ...item, sortOrder: index }));
+}
+
+function rebuildCatalogIndexes(nextProducts) {
+  products = nextProducts;
+  productById = new Map(products.map((product) => [product.id, product]));
+  productSearchIndex.clear();
+  products.forEach((product) => {
     const rawFields = [
       product.name,
       product.englishName,
@@ -119,9 +203,11 @@ const productSearchIndex = new Map(
       product.category
     ].filter(Boolean).join(" ");
     const normalizedTokens = normalizeSearchTokens(rawFields, { stripGenericMasala: false });
-    return [product.id, `${rawFields.toLowerCase()} ${normalizedTokens.join(" ")}`];
-  })
-);
+    productSearchIndex.set(product.id, `${rawFields.toLowerCase()} ${normalizedTokens.join(" ")}`);
+  });
+}
+
+rebuildCatalogIndexes(loadInitialCatalog());
 
 function productMatchesTokens(product, queryTokens) {
   if (queryTokens.length === 0) return true;
@@ -266,7 +352,12 @@ function createMenuProductRow(product) {
   row.dataset.baseId = product.baseId;
 
   const summary = makeElement("div", "menu-product-summary");
-  const variants = product.variants.filter((variant) => variant.available !== false);
+  const availableVariants = product.variants.filter((variant) => variant.available !== false);
+  const isUnavailable = availableVariants.length === 0;
+  const pickerVariants = availableVariants.length > 0 ? availableVariants : product.variants;
+  if (isUnavailable) {
+    row.classList.add("is-unavailable");
+  }
 
   const thumbButton = makeElement("button", "menu-product-thumb-btn");
   thumbButton.type = "button";
@@ -289,9 +380,12 @@ function createMenuProductRow(product) {
   if (product.englishName) {
     titleGroup.append(makeElement("small", "menu-product-en", product.englishName));
   }
+  if (isUnavailable) {
+    titleGroup.append(makeElement("span", "menu-unavailable-badge", "Not Available • सध्या उपलब्ध नाही"));
+  }
   const openButton = makeElement("button", "menu-open-picker", "Add to Cart");
   openButton.type = "button";
-  openButton.disabled = variants.length === 0;
+  openButton.disabled = isUnavailable;
   openButton.dataset.openPicker = product.baseId;
   openButton.setAttribute("aria-expanded", "false");
   openButton.setAttribute("aria-controls", `menu-picker-${product.baseId}`);
@@ -303,8 +397,8 @@ function createMenuProductRow(product) {
   const sizeSelect = makeElement("select", "menu-size-select");
   sizeSelect.id = `menu-size-${product.baseId}`;
   sizeSelect.dataset.variantSelect = product.baseId;
-  sizeSelect.disabled = variants.length === 0;
-  variants.forEach((variant) => {
+  sizeSelect.disabled = isUnavailable;
+  pickerVariants.forEach((variant) => {
     const option = makeElement("option", "", variant.unit);
     option.value = variant.id;
     sizeSelect.append(option);
@@ -326,13 +420,40 @@ function createMenuProductRow(product) {
   const increase = makeElement("button", "", "+");
   increase.type = "button";
   increase.dataset.pickerQuantity = "1";
-  increase.disabled = variants.length === 0;
+  increase.disabled = isUnavailable;
   increase.setAttribute("aria-label", `Increase ${product.name} packet quantity`);
   controls.append(decrease, count, increase);
   quantityRow.append(controls);
   picker.append(quantityRow);
 
-  row.append(summary, picker);
+  row.append(summary);
+  if (isOwnerMode) {
+    const ownerControls = makeElement("div", "owner-card-controls");
+    const toggleBtn = makeElement(
+      "button",
+      `owner-inline-btn owner-toggle-btn${isUnavailable ? " is-unavailable" : ""}`,
+      isUnavailable ? "Not Available" : "Available"
+    );
+    toggleBtn.type = "button";
+    toggleBtn.dataset.ownerAction = "toggle-availability";
+    toggleBtn.dataset.baseId = product.baseId;
+    toggleBtn.setAttribute("aria-pressed", String(!isUnavailable));
+
+    const editBtn = makeElement("button", "owner-inline-btn owner-edit-btn", "✏️ Edit");
+    editBtn.type = "button";
+    editBtn.dataset.ownerAction = "edit";
+    editBtn.dataset.baseId = product.baseId;
+
+    const deleteBtn = makeElement("button", "owner-inline-btn owner-delete-btn", "🗑️ Remove");
+    deleteBtn.type = "button";
+    deleteBtn.dataset.ownerAction = "delete";
+    deleteBtn.dataset.baseId = product.baseId;
+
+    ownerControls.append(toggleBtn, editBtn, deleteBtn);
+    row.append(ownerControls);
+  }
+  row.append(picker);
+
   const initialProductId = sizeSelect.value;
   const initialCartItem = cart.find((item) => item.productId === initialProductId);
   const initialQuantity = initialCartItem ? initialCartItem.quantity : 0;
@@ -443,11 +564,12 @@ function syncMenuQuantities() {
     const productId = row.querySelector("[data-variant-select]").value;
     const quantity = getCartQuantity(productId);
     const totalSelected = getBaseProductTotal(row.dataset.baseId);
+    const isUnavailable = row.classList.contains("is-unavailable");
     row.querySelector(".menu-picker-count").textContent = String(quantity);
     row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
-    row.classList.toggle("is-selected", totalSelected > 0);
+    row.classList.toggle("is-selected", !isUnavailable && totalSelected > 0);
     row.querySelector("button[data-open-picker]").textContent =
-      totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart";
+      !isUnavailable && totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart";
   });
 }
 
@@ -522,9 +644,17 @@ function createCartItem(item, product) {
   return row;
 }
 
+function getValidCartItems() {
+  return cart.filter((item) => {
+    const product = productById.get(item.productId);
+    return product && product.available !== false;
+  });
+}
+
 function renderCart() {
   cartItems.replaceChildren();
-  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const validItems = getValidCartItems();
+  const itemCount = validItems.reduce((total, item) => total + item.quantity, 0);
   const countText = String(itemCount);
   const ariaLabel = `Open cart, ${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
   cartCount.textContent = countText;
@@ -532,7 +662,7 @@ function renderCart() {
   openCartButton.setAttribute("aria-label", ariaLabel);
   floatingCartButton.setAttribute("aria-label", ariaLabel);
 
-  if (cart.length === 0) {
+  if (validItems.length === 0) {
     const empty = makeElement("div", "cart-empty");
     empty.append(makeElement("p", "", "Your cart is empty."));
     const browse = makeElement("button", "button button-gold", "Continue Shopping");
@@ -549,9 +679,8 @@ function renderCart() {
 
   document.querySelector("#cart-order-notice").hidden = false;
   clearCartButton.disabled = false;
-  cart.forEach((item) => {
+  validItems.forEach((item) => {
     const product = productById.get(item.productId);
-    if (!product) return;
     cartItems.append(createCartItem(item, product));
   });
 
@@ -568,9 +697,10 @@ function normalizeIndianMobile(value) {
 }
 
 function buildWhatsAppMessage(details) {
-  const totalPackets = cart.reduce((total, item) => total + item.quantity, 0);
-  const totalProducts = new Set(cart.map((item) => productById.get(item.productId).baseId)).size;
-  const orderItems = cart.map((item, index) => {
+  const validItems = getValidCartItems();
+  const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
+  const totalProducts = new Set(validItems.map((item) => productById.get(item.productId).baseId)).size;
+  const orderItems = validItems.map((item, index) => {
     const product = productById.get(item.productId);
     const packetLabel = item.quantity === 1 ? "packet" : "packets";
     return [
@@ -625,7 +755,8 @@ function renderReview(details) {
     ...(details.notes ? [`Additional Notes: ${details.notes}`] : [])
   ].forEach((line) => reviewCustomer.append(makeElement("p", "", line)));
 
-  cart.forEach((item, index) => {
+  const validItems = getValidCartItems();
+  validItems.forEach((item, index) => {
     const product = productById.get(item.productId);
     const row = makeElement("div", "review-item");
     const description = makeElement("div", "");
@@ -635,7 +766,7 @@ function renderReview(details) {
     reviewItems.append(row);
   });
 
-  const totalPackets = cart.reduce((total, item) => total + item.quantity, 0);
+  const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
   document.querySelector("#review-total").textContent = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
   const shopNumber = window.SAWAI_SHOP_CONFIG.whatsappNumber;
   if (!/^\d{10,15}$/.test(shopNumber)) {
@@ -785,6 +916,21 @@ document.addEventListener("keydown", (event) => {
 });
 
 menuGrid.addEventListener("click", (event) => {
+  const ownerButton = event.target.closest("button[data-owner-action]");
+  if (ownerButton && isOwnerMode) {
+    const { ownerAction, baseId } = ownerButton.dataset;
+    const row = ownerButton.closest(".menu-product-row");
+    const selectedVariantId = row ? row.querySelector("[data-variant-select]").value : null;
+    if (ownerAction === "toggle-availability") {
+      toggleOwnerProductAvailability(baseId);
+    } else if (ownerAction === "edit") {
+      openOwnerProductModal("edit", baseId, selectedVariantId);
+    } else if (ownerAction === "delete") {
+      deleteOwnerProduct(baseId);
+    }
+    return;
+  }
+
   const thumbButton = event.target.closest(".menu-product-thumb-btn");
   if (thumbButton) {
     const thumbImg = thumbButton.querySelector("img");
@@ -1095,3 +1241,328 @@ if (saveContactBtn) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 }
+
+function isFirebaseConfigured() {
+  return Boolean(
+    FIREBASE_CONFIG
+    && FIREBASE_CONFIG.apiKey
+    && FIREBASE_CONFIG.projectId
+    && typeof firebase !== "undefined"
+  );
+}
+
+function setOwnerFormError(element, message) {
+  if (!element) return;
+  element.textContent = message || "";
+  element.hidden = !message;
+}
+
+function applyCatalogUpdate(nextProducts) {
+  rebuildCatalogIndexes(nextProducts);
+  updateFilterCounts();
+  renderMenu();
+  renderCart();
+}
+
+function buildSlug(text, fallbackPrefix) {
+  const ascii = String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return ascii || `${fallbackPrefix}-${Date.now()}`;
+}
+
+function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
+  if (!ownerProductModal || !ownerProductForm) return;
+  setOwnerFormError(ownerProductError, "");
+
+  if (mode === "edit" && baseId) {
+    const matchingVariants = products.filter((item) => item.baseId === baseId);
+    const primary = (selectedVariantId && productById.get(selectedVariantId)) || matchingVariants[0];
+    if (!primary) return;
+
+    editingProductState = { mode: "edit", baseId, variantId: primary.id };
+    if (ownerProductModalTitle) {
+      ownerProductModalTitle.innerHTML = "Edit <em>Product</em>";
+    }
+    ownerProdName.value = primary.name || "";
+    ownerProdEnglish.value = primary.englishName || "";
+    ownerProdCategory.value = primary.category || "basic";
+    ownerProdPack.value = primary.unit || "";
+    ownerProdPrice.value = primary.price !== null && primary.price !== undefined ? String(primary.price) : "";
+    ownerProdImage.value = primary.image || "";
+    ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
+  } else {
+    editingProductState = { mode: "add", baseId: null, variantId: null };
+    if (ownerProductModalTitle) {
+      ownerProductModalTitle.innerHTML = "Add <em>Product</em>";
+    }
+    ownerProductForm.reset();
+    ownerProdCategory.value = "basic";
+    ownerProdAvailable.checked = true;
+  }
+
+  ownerProductModal.showModal();
+}
+
+async function toggleOwnerProductAvailability(baseId) {
+  if (!firestoreDb) {
+    showMenuStatus("Configure FIREBASE_CONFIG in app.js to save availability changes.");
+    return;
+  }
+  const matching = products.filter((item) => item.baseId === baseId);
+  if (matching.length === 0) return;
+
+  const currentlyUnavailable = matching.every((item) => item.available === false);
+  const nextAvailable = currentlyUnavailable;
+  try {
+    const batch = firestoreDb.batch();
+    matching.forEach((item) => {
+      batch.set(
+        firestoreDb.collection("products").doc(item.id),
+        { available: nextAvailable },
+        { merge: true }
+      );
+    });
+    await batch.commit();
+  } catch (error) {
+    console.error("Failed to toggle availability.", error);
+    showMenuStatus("Could not update availability. Check Firestore permissions.");
+  }
+}
+
+async function deleteOwnerProduct(baseId) {
+  if (!firestoreDb) {
+    showMenuStatus("Configure FIREBASE_CONFIG in app.js to delete products.");
+    return;
+  }
+  if (!window.confirm("Permanently delete this product for all customers?")) return;
+
+  const matching = products.filter((item) => item.baseId === baseId);
+  if (matching.length === 0) return;
+
+  try {
+    const batch = firestoreDb.batch();
+    matching.forEach((item) => {
+      batch.delete(firestoreDb.collection("products").doc(item.id));
+    });
+    await batch.commit();
+  } catch (error) {
+    console.error("Failed to delete product.", error);
+    showMenuStatus("Could not delete product. Check Firestore permissions.");
+  }
+}
+
+async function seedInitialCatalogToFirestore() {
+  if (!firestoreDb) return;
+  try {
+    const existing = await firestoreDb.collection("products").limit(1).get();
+    if (!existing.empty && !window.confirm("Firestore already has products. Overwrite/update with the initial catalog?")) {
+      return;
+    }
+    const items = window.SAWAI_PRODUCTS;
+    const chunkSize = 400;
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const batch = firestoreDb.batch();
+      items.slice(i, i + chunkSize).forEach((item, offset) => {
+        const ref = firestoreDb.collection("products").doc(item.id);
+        batch.set(ref, { ...item, sortOrder: i + offset });
+      });
+      await batch.commit();
+    }
+    showMenuStatus("Initial catalog uploaded to Firestore.");
+  } catch (error) {
+    console.error("Failed to upload initial catalog.", error);
+    showMenuStatus("Failed to upload initial catalog. Check Firestore rules.");
+  }
+}
+
+function initFirebaseStorefront() {
+  if (ownerLoginTrigger) {
+    ownerLoginTrigger.addEventListener("click", () => {
+      setOwnerFormError(ownerAuthError, "");
+      if (isOwnerMode && ownerToolbar) {
+        ownerToolbar.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (ownerAuthModal) ownerAuthModal.showModal();
+    });
+  }
+
+  if (ownerAuthForm) {
+    ownerAuthForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setOwnerFormError(ownerAuthError, "");
+
+      if (!isFirebaseConfigured() || !firebaseAuth) {
+        setOwnerFormError(
+          ownerAuthError,
+          "Firebase is not configured yet. Paste your FIREBASE_CONFIG credentials in app.js first."
+        );
+        return;
+      }
+
+      const email = ownerEmailInput.value.trim();
+      const password = ownerPasswordInput.value;
+      try {
+        await firebaseAuth.signInWithEmailAndPassword(email, password);
+        ownerAuthForm.reset();
+        ownerAuthModal.close();
+      } catch (error) {
+        setOwnerFormError(ownerAuthError, error.message || "Invalid Owner ID or Password.");
+      }
+    });
+  }
+
+  if (ownerLogoutBtn) {
+    ownerLogoutBtn.addEventListener("click", async () => {
+      if (firebaseAuth) {
+        await firebaseAuth.signOut();
+      }
+    });
+  }
+
+  if (ownerAddProductBtn) {
+    ownerAddProductBtn.addEventListener("click", () => openOwnerProductModal("add"));
+  }
+
+  if (ownerSeedCatalogBtn) {
+    ownerSeedCatalogBtn.addEventListener("click", seedInitialCatalogToFirestore);
+  }
+
+  if (ownerProductForm) {
+    ownerProductForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setOwnerFormError(ownerProductError, "");
+
+      if (!firestoreDb) {
+        setOwnerFormError(ownerProductError, "Configure FIREBASE_CONFIG in app.js to save changes.");
+        return;
+      }
+
+      const name = ownerProdName.value.trim();
+      const englishName = ownerProdEnglish.value.trim();
+      const category = ownerProdCategory.value;
+      const packSize = ownerProdPack.value.trim();
+      const rawPrice = ownerProdPrice.value.trim();
+      const price = rawPrice === "" ? null : Number(rawPrice);
+      const image = ownerProdImage.value.trim() || "assets/product-placeholder.svg";
+      const available = ownerProdAvailable.checked;
+      const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
+
+      if (!name || !packSize) {
+        setOwnerFormError(ownerProductError, "Marathi Name and Pack Size are required.");
+        return;
+      }
+
+      try {
+        if (editingProductState && editingProductState.mode === "edit") {
+          const { baseId, variantId } = editingProductState;
+          const menuSection = typeof window.getMenuSectionId === "function"
+            ? window.getMenuSectionId(baseId, category)
+            : "other";
+          const matching = products.filter((item) => item.baseId === baseId);
+          const batch = firestoreDb.batch();
+
+          matching.forEach((item) => {
+            const payload = {
+              name,
+              englishName,
+              category,
+              menuSection,
+              image,
+              available,
+              description: descriptions[category] || item.description || ""
+            };
+            if (item.id === variantId) {
+              payload.unit = packSize;
+              payload.price = price;
+            }
+            batch.set(firestoreDb.collection("products").doc(item.id), payload, { merge: true });
+          });
+
+          await batch.commit();
+        } else {
+          const baseId = buildSlug(englishName || name, "product");
+          const unitSlug = buildSlug(packSize, "pack");
+          const id = `${baseId}-${unitSlug}-${Date.now().toString(36)}`;
+          const menuSection = typeof window.getMenuSectionId === "function"
+            ? window.getMenuSectionId(baseId, category)
+            : "other";
+
+          await firestoreDb.collection("products").doc(id).set({
+            id,
+            baseId,
+            name,
+            englishName,
+            category,
+            menuSection,
+            image,
+            description: descriptions[category] || "सवाई मेनूमधील उत्पादन.",
+            price,
+            unit: packSize,
+            available,
+            sortOrder: Date.now()
+          });
+        }
+
+        ownerProductModal.close();
+      } catch (error) {
+        console.error("Failed to save product.", error);
+        setOwnerFormError(ownerProductError, error.message || "Could not save product to Firestore.");
+      }
+    });
+  }
+
+  if (!isFirebaseConfigured()) {
+    return;
+  }
+
+  try {
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseAuth = app.auth();
+    firestoreDb = app.firestore();
+  } catch (error) {
+    console.error("Failed to initialize Firebase.", error);
+    return;
+  }
+
+  firestoreDb.collection("products").onSnapshot(
+    (snapshot) => {
+      if (snapshot.empty) {
+        if (isOwnerMode) {
+          showMenuStatus("Firestore catalog is empty — click Upload Initial Catalog to publish products.");
+        }
+        return;
+      }
+
+      const liveProducts = snapshot.docs
+        .map((doc) => normalizeCatalogProduct(doc.data(), doc.id))
+        .filter(Boolean)
+        .sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id));
+
+      try {
+        localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(liveProducts));
+      } catch (error) {
+        console.warn("Could not cache live catalog.", error);
+      }
+
+      applyCatalogUpdate(liveProducts);
+    },
+    (error) => {
+      console.warn("Firestore live catalog listener fell back to local catalog.", error);
+    }
+  );
+
+  firebaseAuth.onAuthStateChanged((user) => {
+    isOwnerMode = Boolean(user);
+    document.body.classList.toggle("is-owner-mode", isOwnerMode);
+    if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
+    if (ownerLoginTrigger) {
+      ownerLoginTrigger.textContent = isOwnerMode ? "Owner Mode Active" : "Owner Login";
+    }
+    renderMenu();
+  });
+}
+
+initFirebaseStorefront();

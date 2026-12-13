@@ -10,10 +10,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Marathi&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
   <script src="products.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="owner-toolbar" id="owner-toolbar" hidden role="region" aria-label="Owner Storefront Controls">
+    <span class="owner-mode-badge">● Owner Mode (Live Storefront Editing)</span>
+    <div class="owner-toolbar-actions">
+      <button type="button" id="owner-add-product-btn" class="owner-toolbar-btn owner-toolbar-btn--primary">+ Add Product Permanently</button>
+      <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">Upload Initial Catalog</button>
+      <button type="button" id="owner-logout-btn" class="owner-toolbar-btn owner-toolbar-btn--danger">Logout</button>
+    </div>
+  </div>
   <header class="site-header">
     <a class="brand" href="#home" aria-label="Sawai Masale Home">
       <img src="assets/sawai-logo.png" alt="" width="56" height="56">
@@ -421,6 +432,7 @@
         Save Contact
       </button>
     </div>
+    <button type="button" id="owner-login-trigger" class="owner-login-trigger">Owner Login</button>
   </footer>
   <button class="floating-cart-button" id="floating-cart-button" type="button" aria-label="Open cart, 0 packets" aria-haspopup="dialog" aria-controls="cart-dialog">
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
@@ -437,5 +449,78 @@
       <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
     </div>
   </div>
+
+  <dialog class="shop-dialog owner-modal" id="owner-auth-modal" aria-labelledby="owner-auth-title" aria-modal="true">
+    <div class="dialog-header owner-modal-header">
+      <div>
+        <p class="eyebrow owner-eyebrow"><span></span> Storefront Admin</p>
+        <h2 id="owner-auth-title">Owner <em>Login</em></h2>
+      </div>
+      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-auth-modal" aria-label="Close owner login">×</button>
+    </div>
+    <form class="customer-form owner-form" id="owner-auth-form">
+      <label for="owner-email-input">Owner ID (Email) <span>*</span></label>
+      <input id="owner-email-input" name="email" type="email" autocomplete="username" placeholder="owner@sawaimasale.com" required>
+      <label for="owner-password-input">Password <span>*</span></label>
+      <input id="owner-password-input" name="password" type="password" autocomplete="current-password" required>
+      <p class="owner-form-error" id="owner-auth-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-auth-modal">Cancel</button>
+        <button class="button button-gold" id="owner-signin-submit" type="submit">Sign In</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="shop-dialog owner-product-modal" id="owner-product-form-modal" aria-labelledby="owner-product-modal-title" aria-modal="true">
+    <div class="dialog-header owner-modal-header">
+      <div>
+        <p class="eyebrow owner-eyebrow"><span></span> Live Catalog</p>
+        <h2 id="owner-product-modal-title">Add <em>Product</em></h2>
+      </div>
+      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-product-form-modal" aria-label="Close product form">×</button>
+    </div>
+    <form class="customer-form owner-form" id="owner-product-form">
+      <label for="owner-prod-name">Marathi Name <span>*</span></label>
+      <input id="owner-prod-name" name="name" type="text" placeholder="उदा. सवाई कोल्हापूरी मसाला" required maxlength="140">
+      <label for="owner-prod-english">English Name</label>
+      <input id="owner-prod-english" name="englishName" type="text" placeholder="e.g. Sawai Kolhapuri Masala" maxlength="140">
+      <div class="owner-form-grid">
+        <div>
+          <label for="owner-prod-category">Category <span>*</span></label>
+          <select id="owner-prod-category" name="category" required>
+            <option value="basic">Premium (basic)</option>
+            <option value="special">Spice Mix (special)</option>
+            <option value="whole">Whole Spices (whole)</option>
+            <option value="ground">Ground Spices (ground)</option>
+            <option value="kitchen">Chutneys &amp; Ingredients (kitchen)</option>
+            <option value="other">Other Products (other)</option>
+          </select>
+        </div>
+        <div>
+          <label for="owner-prod-pack">Pack Size <span>*</span></label>
+          <input id="owner-prod-pack" name="packSize" type="text" placeholder="e.g. 200gm" required maxlength="60">
+        </div>
+      </div>
+      <div class="owner-form-grid">
+        <div>
+          <label for="owner-prod-price">Price (₹ Optional)</label>
+          <input id="owner-prod-price" name="price" type="number" min="0" step="1" placeholder="e.g. 129">
+        </div>
+        <div>
+          <label for="owner-prod-image">Image Path / URL</label>
+          <input id="owner-prod-image" name="image" type="text" placeholder="assets/products/example.jpg" maxlength="300">
+        </div>
+      </div>
+      <label class="owner-checkbox-field" for="owner-prod-available">
+        <input id="owner-prod-available" name="available" type="checkbox" checked>
+        <span>Available for customers</span>
+      </label>
+      <p class="owner-form-error" id="owner-product-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-product-form-modal">Cancel</button>
+        <button class="button button-gold" id="owner-product-submit" type="submit">Save Product</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
