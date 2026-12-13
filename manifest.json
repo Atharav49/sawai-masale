@@ -1,0 +1,25 @@
+{
+  "name": "Sawai Masale • सवाई मसाले",
+  "short_name": "Sawai Masale",
+  "description": "Authentic Maharashtrian spices, rassa blends, flours & pickles from Sawai Masale Company Outlet, Tulshibaug, Pune.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#190c06",
+  "theme_color": "#190c06",
+  "icons": [
+    {
+      "src": "assets/sawai-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/sawai-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

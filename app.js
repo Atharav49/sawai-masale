@@ -2010,3 +2010,109 @@ function initFirebaseStorefront() {
 }
 
 initFirebaseStorefront();
+
+function showStoreToast(message) {
+  let toast = document.getElementById("store-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "store-toast";
+    toast.className = "share-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(showStoreToast.timer);
+  showStoreToast.timer = setTimeout(() => {
+    toast.hidden = true;
+  }, 3200);
+}
+
+async function copyTextFallback(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const helper = document.createElement("textarea");
+  helper.value = text;
+  helper.setAttribute("readonly", "");
+  helper.style.position = "fixed";
+  helper.style.opacity = "0";
+  document.body.appendChild(helper);
+  helper.select();
+  document.execCommand("copy");
+  helper.remove();
+}
+
+async function handleShareStoreLink() {
+  const shareUrl = window.location.origin;
+  const sharePayload = {
+    title: "Sawai Masale • सवाई मसाले (Tulshibaug, Pune)",
+    text: "Browse authentic Sawai Masale spices, rassa blends, flours & pickles and order directly on WhatsApp:",
+    url: shareUrl
+  };
+
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share(sharePayload);
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        return;
+      }
+    }
+  }
+
+  try {
+    await copyTextFallback(shareUrl);
+    showStoreToast("✅ Store link copied! Ready to paste on WhatsApp.");
+  } catch (error) {
+    console.warn("Could not copy store link automatically.", error);
+    showStoreToast(`Share this link: ${shareUrl}`);
+  }
+}
+
+document.querySelectorAll(".share-store-trigger").forEach((button) => {
+  button.addEventListener("click", handleShareStoreLink);
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((error) => {
+      console.warn("Service worker registration skipped.", error);
+    });
+  });
+}
+
+let deferredInstallPrompt = null;
+const installAppBtn = document.getElementById("install-app-btn");
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if (installAppBtn) {
+    installAppBtn.hidden = false;
+  }
+});
+
+if (installAppBtn) {
+  installAppBtn.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch (error) {
+      console.warn("Install prompt error.", error);
+    }
+    deferredInstallPrompt = null;
+    installAppBtn.hidden = true;
+  });
+}
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (installAppBtn) {
+    installAppBtn.hidden = true;
+  }
+});
