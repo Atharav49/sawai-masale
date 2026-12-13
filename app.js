@@ -11,10 +11,11 @@ const FIREBASE_CONFIG = {
 
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
+const SHOP_HOURS_CACHE_VERSION = 2;
 const DEFAULT_SHOP_HOURS = Object.freeze({
-  openTime: "10:00",
-  closeTime: "20:30",
-  note: "Monday Closed • सोमवार बंद",
+  openTime: "09:00",
+  closeTime: "21:00",
+  note: "Open All 7 Days • सातही दिवस सुरू",
   closedToday: false
 });
 
@@ -1552,9 +1553,13 @@ function normalizeShopHours(raw) {
 
 function loadInitialShopHours() {
   try {
-    const cached = localStorage.getItem(SHOP_HOURS_CACHE_KEY);
-    if (cached) {
-      return normalizeShopHours(JSON.parse(cached));
+    const raw = localStorage.getItem(SHOP_HOURS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.cacheVersion === SHOP_HOURS_CACHE_VERSION) {
+        return normalizeShopHours(parsed);
+      }
+      localStorage.removeItem(SHOP_HOURS_CACHE_KEY);
     }
   } catch (error) {
     console.warn("Could not read cached shop hours.", error);
@@ -1688,7 +1693,10 @@ function initFirebaseStorefront() {
       try {
         await firestoreDb.collection("settings").doc("shopInfo").set(payload, { merge: true });
         try {
-          localStorage.setItem(SHOP_HOURS_CACHE_KEY, JSON.stringify(normalizeShopHours(payload)));
+          localStorage.setItem(
+            SHOP_HOURS_CACHE_KEY,
+            JSON.stringify({ ...normalizeShopHours(payload), cacheVersion: SHOP_HOURS_CACHE_VERSION })
+          );
         } catch (cacheError) {
           console.warn("Could not cache shop hours.", cacheError);
         }
@@ -1932,10 +1940,21 @@ function initFirebaseStorefront() {
 
   firestoreDb.collection("settings").doc("shopInfo").onSnapshot(
     (doc) => {
-      if (!doc.exists) return;
+      if (!doc.exists) {
+        try {
+          localStorage.removeItem(SHOP_HOURS_CACHE_KEY);
+        } catch (error) {
+          console.warn("Could not clear stale shop hours cache.", error);
+        }
+        applyShopHoursUpdate(DEFAULT_SHOP_HOURS);
+        return;
+      }
       const normalized = normalizeShopHours(doc.data());
       try {
-        localStorage.setItem(SHOP_HOURS_CACHE_KEY, JSON.stringify(normalized));
+        localStorage.setItem(
+          SHOP_HOURS_CACHE_KEY,
+          JSON.stringify({ ...normalized, cacheVersion: SHOP_HOURS_CACHE_VERSION })
+        );
       } catch (error) {
         console.warn("Could not cache shop hours.", error);
       }
