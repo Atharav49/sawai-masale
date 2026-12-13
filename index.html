@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171512">
+  <meta name="description" content="सवाई मसाले — महाराष्ट्राच्या अस्सल चवींचे मसाले, चटण्या, लोणची आणि इतर उत्पादने.">
+  <title>सवाई मसाले | चव उभ्या महाराष्ट्राची</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Marathi&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="products.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="Sawai Masale Home">
+      <img src="assets/sawai-logo.png" alt="" width="56" height="56">
+      <span><strong>सवाई मसाले</strong><small>SAWAI MASALE</small></span>
+    </a>
+    <div class="header-actions">
+      <button class="header-search-button" id="header-search-btn" type="button" aria-label="Search spices">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+      <button class="cart-nav-button" id="open-cart" type="button" aria-label="Open cart, 0 packets" aria-haspopup="dialog" aria-controls="cart-dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
+        <span class="cart-count" id="cart-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="home" aria-roledescription="carousel" aria-label="Featured Sawai Masale banners">
+      <div class="hero-slides">
+        <div class="hero-slide is-active" data-slide="0" aria-hidden="false">
+          <img class="hero-slide-bg" src="assets/hero-slide-1.png" alt="सवाई मसाले - अस्सल चव, पारंपरिक सुगंध (Authentic Taste, Traditional Aroma)">
+          <a href="#products" class="hero-hotspot hero-hotspot-primary" aria-label="मसाले पहा • Explore Spices"></a>
+          <a href="#contact" class="hero-hotspot hero-hotspot-secondary" aria-label="घाऊक खरेदी • Bulk Order"></a>
+        </div>
+        <div class="hero-slide" data-slide="1" aria-hidden="true">
+          <img class="hero-slide-bg" src="assets/hero-slide-2.png" alt="सवाई मसाले - अस्सल घरगुती चव, पारंपरिक सुगंध (Authentic Home Taste, Traditional Aroma)">
+          <a href="#products" class="hero-hotspot hero-hotspot-primary" aria-label="मसाले पहा • Explore Spices"></a>
+          <a href="#contact" class="hero-hotspot hero-hotspot-secondary" aria-label="घाऊक खरेदी • Bulk Order"></a>
+        </div>
+        <div class="hero-slide" data-slide="2" aria-hidden="true">
+          <img class="hero-slide-bg" src="assets/hero-slide-3.png" alt="सवाई मसाले - अस्सल झणझणीत चव, पारंपरिक सुगंध (Authentic Maharashtrian Rassa Blends)">
+          <a href="#products" class="hero-hotspot hero-hotspot-primary" aria-label="मसाले पहा • Explore Spices"></a>
+          <a href="#contact" class="hero-hotspot hero-hotspot-secondary" aria-label="घाऊक खरेदी • Bulk Order"></a>
+        </div>
+        <div class="hero-slide" data-slide="3" aria-hidden="true">
+          <img class="hero-slide-bg" src="assets/hero-slid-4.png" alt="सवाई मसाले - प्रत्येक घासात अस्सल चवीचा वारसा">
+          <a href="#products" class="hero-hotspot hero-hotspot-primary" aria-label="मसाले पहा • Explore Spices"></a>
+          <a href="#contact" class="hero-hotspot hero-hotspot-secondary" aria-label="घाऊक खरेदी • Bulk Order"></a>
+        </div>
+      </div>
+
+      <button class="hero-arrow hero-arrow-prev" id="hero-prev" type="button" aria-label="Previous banner">‹</button>
+      <button class="hero-arrow hero-arrow-next" id="hero-next" type="button" aria-label="Next banner">›</button>
+
+      <div class="hero-controls" aria-label="Banner slide controls">
+        <div class="hero-dots" role="tablist" aria-label="Choose a banner slide">
+          <button class="hero-dot is-active" type="button" data-slide="0" aria-label="Banner 1" aria-current="true"></button>
+          <button class="hero-dot" type="button" data-slide="1" aria-label="Banner 2" aria-current="false"></button>
+          <button class="hero-dot" type="button" data-slide="2" aria-label="Banner 3" aria-current="false"></button>
+          <button class="hero-dot" type="button" data-slide="3" aria-label="Banner 4" aria-current="false"></button>
+        </div>
+        <span class="hero-counter" id="hero-counter" aria-live="polite">01 / 04</span>
+      </div>
+    </section>
+
+    <section class="menu-section section-wrap" id="menu">
+      <span id="products" class="scroll-anchor" aria-hidden="true"></span>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow"><span></span> चवदार निवड</p>
+          <h2>आमचा <em>मेनू</em></h2>
+        </div>
+      </div>
+
+      <div class="menu-tools">
+        <label class="menu-search" for="menu-search-input">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="menu-search-input" type="search" placeholder="Search masala, chutney, pickle... / मसाला शोधा" autocomplete="off">
+          <button class="voice-search-button" id="voice-search-button" type="button" aria-label="Search by voice" aria-pressed="false" title="Voice Search">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          </button>
+        </label>
+        <div class="filter-list" role="group" aria-label="Choose a menu category">
+          <button class="filter-button is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="filter-button" type="button" data-filter="basic" aria-pressed="false">Premium</button>
+          <button class="filter-button" type="button" data-filter="special" aria-pressed="false">Spice Mix</button>
+          <button class="filter-button" type="button" data-filter="whole" aria-pressed="false">Whole Spices</button>
+          <button class="filter-button" type="button" data-filter="ground" aria-pressed="false">Ground Spices</button>
+          <button class="filter-button" type="button" data-filter="kitchen" aria-pressed="false">Chutneys & Ingredients</button>
+          <button class="filter-button" type="button" data-filter="other" aria-pressed="false">Other Products</button>
+        </div>
+      </div>
+
+      <p class="results-message" id="results-message" aria-live="polite"></p>
+      <p class="menu-status" id="menu-status" role="status" hidden></p>
+
+      <div class="menu-grid" id="menu-grid">
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०१</span><h3>प्रीमियम मसाले</h3></div>
+          <ul>
+            <li><span>सवाई प्रीमियम चटपट मसाला</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई प्रीमियम कांदा लसूण मसाला</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई प्रीमियम मिरची पावडर</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई प्रीमियम हळद पावडर</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई प्रीमियम गोडा मसाला</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई संडे स्पेशल गरम मसाला</span><small>500gm · 200gm</small></li>
+            <li><span>सवाई प्रीमियम धने पावडर</span><small>200gm</small></li>
+            <li><span>सवाई प्रीमियम काळा मसाला</span><small>200gm</small></li>
+            <li><span>जीरे पावडर</span><small>100gm</small></li>
+            <li><span>जीरे</span><small>100gm</small></li>
+            <li><span>मोहरी</span><small>100gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०२</span><h3>कोल्हापुरी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई कोल्हापूरी मटण रस्सा मसाला</span><small>500gm · 200gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी चिकन रस्सा मसाला</span><small>500gm · 200gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी मिसळ मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी मटण सुक्का मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी चिकन सुक्का मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी मटण बिर्याणी मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी चिकन बिर्याणी मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी भरली वांगी मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई कोल्हापूरी अख्खा मसूर मसाला</span><small>25gm</small></li>
+            <li><span>सवाई कोल्हापूरी अंडा रस्सा मसाला</span><small>25gm</small></li>
+            <li><span>सवाई कोल्हापूरी पांढरा रस्सा मसाला</span><small>25gm</small></li>
+            <li><span>सवाई कोल्हापूरी तांबडा रस्सा मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०३</span><h3>मालवणी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई मालवणी फिश रस्सा मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई मालवणी फिश फ्राय मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई मालवणी चिकन रस्सा मसाला</span><small>500gm · 25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०४</span><h3>खान्देशी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई खान्देशी शेवभाजी मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई खान्देशी मटण रस्सा मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई खान्देशी चिकन रस्सा मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०५</span><h3>सावजी व वऱ्हाडी</h3></div>
+          <ul>
+            <li><span>सवाई सावजी मटण रस्सा मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई सावजी चिकन रस्सा मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई वर्हाडी मटण रस्सा</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई वर्हाडी चिकन रस्सा मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०६</span><h3>मुंबई मसाले</h3></div>
+          <ul>
+            <li><span>सवाई मुंबई पावभाजी मसाला</span><small>500gm · 25gm</small></li>
+            <li><span>सवाई मुंबई कोळंबी रस्सा मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०७</span><h3>धनगरी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई धनगरी मटण कालवण मसाला</span><small>500gm · 25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०८</span><h3>पुणेरी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई पुणेरी मिसळ मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">०९</span><h3>नाशिक मसाले</h3></div>
+          <ul>
+            <li><span>सवाई नाशिक मिसळ मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">१०</span><h3>आगरी मसाले</h3></div>
+          <ul>
+            <li><span>सवाई आगरी मटण रस्सा मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">११</span><h3>व्हेज मसाले</h3></div>
+          <ul>
+            <li><span>सवाई व्हेज बिर्याणी मसाला</span><small>25gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="spices">
+          <div class="card-heading"><span class="card-index">१२</span><h3>वाटण</h3></div>
+          <ul>
+            <li><span>सवाई महाराष्ट्रीयन लाल वाटण</span><small>50gm</small></li>
+            <li><span>सवाई महाराष्ट्रीयन काळं वाटण</span><small>50gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="sides">
+          <div class="card-heading"><span class="card-index">१३</span><h3>चटणी व ठेचा</h3><span class="card-size">100gm</span></div>
+          <ul>
+            <li><span>सवाई लसूण चटणी</span></li>
+            <li><span>सवाई शेंगदाणा चटणी</span></li>
+            <li><span>सवाई कढीपत्ता चटणी</span></li>
+            <li><span>सवाई कारळं चटणी</span></li>
+            <li><span>सवाई जवस चटणी</span></li>
+            <li><span>सवाई कोल्हापूरी ठेचा</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="sides">
+          <div class="card-heading"><span class="card-index">१४</span><h3>लोणची</h3></div>
+          <ul>
+            <li><span>सवाई आंबा लोणचे</span><small>1Kg · 500gm · 350gm · 200gm</small></li>
+            <li><span>सवाई गोड आंबा लोणचे</span><small>500gm · 350gm · 200gm</small></li>
+            <li><span>सवाई लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
+            <li><span>सवाई गोड लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
+            <li><span>सवाई मिरची लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
+            <li><span>सवाई हिरवी मिरची लोणचे</span><small>200gm</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="sides">
+          <div class="card-heading"><span class="card-index">१५</span><h3>उडीद पापड</h3></div>
+          <ul>
+            <li><span>सवाई लसूण मिरची उडीद पापड</span></li>
+            <li><span>सवाई काळीमीरी उडीद पापड</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card gift-card" data-group="sides">
+          <div class="card-heading"><span class="card-index">१६</span><h3>सवाई गिफ्ट बॉक्स</h3></div>
+          <ul>
+            <li><span>सवाई Veg Gift box</span><small>Small · Big</small></li>
+            <li><span>सवाई Non Veg Gift box</span><small>Small · Big</small></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">१७</span><h3>सोहम</h3></div>
+          <ul>
+            <li><span>थालीपीठ भाजणी</span></li><li><span>उपवास भाजणी</span></li>
+            <li><span>घावण पीठ</span></li><li><span>घारगे पीठ</span></li>
+            <li><span>सुवासिक मोदक पीठ</span></li><li><span>सातू पीठ</span></li>
+            <li><span>कुळीथ पीठ</span></li><li><span>नाचणी पीठ</span></li>
+            <li><span>ज्वारी पीठ</span></li><li><span>बाजरी पीठ</span></li>
+            <li><span>नाचणी सत्त्व</span></li><li><span>खारीक पावडर</span></li>
+            <li><span>मेतकूट</span></li><li><span>सांडगी मिरची</span></li>
+            <li><span>पोहा मिरगुंड</span></li><li><span>बटाटा मिरगुंड</span></li>
+            <li><span>नाचणी मिरगुंड</span></li><li><span>नाचणी पापड</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">१८</span><h3>श्रेया</h3></div>
+          <ul>
+            <li><span>हिरवा ठेचा</span></li><li><span>आवळा लोणचे</span></li>
+            <li><span>लसूण लोणचे</span></li><li><span>हळद लोणचे</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">१९</span><h3>गजराज</h3></div>
+          <ul>
+            <li><span>बाजार आमटी</span></li><li><span>गुलाब जामुन</span></li>
+            <li><span>काश्मिरी मिरची पावडर</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">२०</span><h3>रसोई मॅजिक</h3></div>
+          <ul>
+            <li><span>पनीर टिक्का</span></li><li><span>पनीर बटर</span></li><li><span>मटर पनीर</span></li>
+          </ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">२१</span><h3>कोकण वसुधा</h3></div>
+          <ul><li><span>कोकम सरबत</span></li><li><span>कोकम आगळ</span></li></ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">२२</span><h3>कोकणी</h3></div>
+          <ul><li><span>आंबोळी पीठ</span></li><li><span>वडे पीठ</span></li></ul>
+        </article>
+
+        <article class="menu-card" data-group="brands">
+          <div class="card-heading"><span class="card-index">२३</span><h3>देढिया</h3></div>
+          <ul><li><span>हिंग पावडर</span></li></ul>
+        </article>
+      </div>
+      <p class="empty-message" id="empty-message" hidden>No products found. Try another search.</p>
+    </section>
+
+    <section class="about-section" id="about">
+      <span id="gift-box" class="scroll-anchor" aria-hidden="true"></span>
+      <div class="section-wrap about-inner">
+        <div class="about-seal"><img src="assets/sawai-logo.png" alt="" width="124" height="124"></div>
+        <div>
+          <p class="eyebrow"><span></span> परंपरेचा स्वाद</p>
+          <h2>सवाई — <em>चव उभ्या महाराष्ट्राची</em></h2>
+          <p class="about-copy">महाराष्ट्राच्या विविध भागांतील अस्सल चवींचे मसाले, घरगुती चटण्या, लोणची आणि निवडक खाद्यपदार्थ — सवाईच्या मेनूमध्ये तुमच्या स्वयंपाकासाठी अनेक चवदार पर्याय आहेत.</p>
+          <p class="about-note">दुकानाची अधिक माहिती लवकरच येथे जोडली जाईल.</p>
+        </div>
+        <div class="about-stats"><strong>७५</strong><span>वर्षांची परंपरा<br><small>(पॅम्फ्लेटमधील माहितीनुसार)</small></span></div>
+      </div>
+    </section>
+
+    <section class="contact-section section-wrap" id="contact">
+      <div class="contact-card">
+        <span class="contact-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5a1.5 1.5 0 0 1 1.6-1.5h2.1a1.5 1.5 0 0 1 1.45 1.12l.7 2.64a1.5 1.5 0 0 1-.52 1.55l-1.38 1.1a14.5 14.5 0 0 0 5.64 5.64l1.1-1.38a1.5 1.5 0 0 1 1.55-.52l2.64.7A1.5 1.5 0 0 1 21 15v2.1a1.5 1.5 0 0 1-1.5 1.6A16.5 16.5 0 0 1 5 4.5Z"/></svg>
+        </span>
+        <div>
+          <small>फोन / WhatsApp</small>
+          <a class="contact-number" href="#" data-shop-phone>Shop phone</a>
+          <a class="whatsapp-link" href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">Message on WhatsApp ↗</a>
+          <a class="contact-address" id="shop-location" href="https://maps.app.goo.gl/yBzP1jPtRxXDKLwa9" target="_blank" rel="noopener noreferrer" aria-label="Open Sawai Masale Company Outlet in Google Maps">
+            <strong>Sawai Masale Company Outlet</strong>
+            <span class="contact-address-line">
+              <svg class="contact-address-icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+              <span>1164, Shanipar Mandai Rd, Tulshibaug, Budhwar Peth, Pune, Maharashtra 411002</span>
+            </span>
+          </a>
+          <div class="contact-executives" id="contact-executives" aria-label="Shop Executives"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="shop-dialog" id="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow"><span></span> Your selection</p>
+        <h2 id="cart-title">Shopping <em>Cart</em></h2>
+      </div>
+      <button class="dialog-close" type="button" data-close-dialog="cart-dialog" aria-label="Close cart">×</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-total-row"><span>Total Packets</span><strong id="cart-total">0 packets</strong></div>
+    <p class="cart-notice" id="cart-order-notice" hidden>Your order is not confirmed until the shop owner acknowledges it on WhatsApp.</p>
+    <div class="dialog-actions">
+      <button class="button button-outline" id="continue-shopping" type="button">Continue Shopping</button>
+      <button class="button button-outline" id="clear-cart-button" type="button" disabled>Clear Cart</button>
+      <button class="button button-gold" id="checkout-button" type="button" disabled>Checkout</button>
+    </div>
+  </dialog>
+
+  <dialog class="shop-dialog" id="checkout-dialog" aria-labelledby="checkout-title">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow"><span></span> Customer details</p>
+        <h2 id="checkout-title">Delivery <em>Information</em></h2>
+      </div>
+      <button class="dialog-close" type="button" data-close-dialog="checkout-dialog" aria-label="Close checkout form">×</button>
+    </div>
+    <form class="customer-form" id="customer-form">
+      <label for="customer-name">Name <span>*</span></label>
+      <input id="customer-name" name="name" autocomplete="name" required maxlength="100">
+      <label for="customer-mobile">Mobile Number <span>*</span></label>
+      <input id="customer-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 9876543210" required>
+      <small class="form-help">Enter a 10-digit Indian mobile number, with or without +91.</small>
+      <label for="customer-address">Full Delivery Address <span>*</span></label>
+      <textarea id="customer-address" name="address" autocomplete="street-address" rows="3" required maxlength="500"></textarea>
+      <label for="customer-notes">Additional Notes <small>(Optional)</small></label>
+      <textarea id="customer-notes" name="notes" rows="2" maxlength="500"></textarea>
+      <p class="privacy-note">Your details are used only to prepare the WhatsApp order message and are not stored by this website.</p>
+      <div class="dialog-actions">
+        <button class="button button-outline" type="button" data-close-dialog="checkout-dialog">Back to Cart</button>
+        <button class="button button-gold" type="submit">Review Order</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="shop-dialog review-dialog" id="order-review-dialog" aria-labelledby="review-title">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow"><span></span> Review before sending</p>
+        <h2 id="review-title">Order <em>Summary</em></h2>
+      </div>
+      <button class="dialog-close" type="button" data-close-dialog="order-review-dialog" aria-label="Close order summary">×</button>
+    </div>
+    <div class="review-customer" id="review-customer"></div>
+    <div class="review-items" id="review-items"></div>
+    <div class="cart-total-row"><span>Total Packets</span><strong id="review-total">0 packets</strong></div>
+    <p class="order-confirmation-note">Your order is not placed until you press Send in WhatsApp. The shop owner will confirm your order and delivery.</p>
+    <a class="button button-gold whatsapp-order-button" id="whatsapp-order-link" href="#" target="_blank" rel="noopener noreferrer">Place Order via WhatsApp ↗</a>
+    <p class="whatsapp-ready-message" id="whatsapp-ready-message" aria-live="polite" hidden>Your order details are ready in WhatsApp. Please press Send to share your order with the shop owner. The shop owner will contact you to confirm your order and delivery.</p>
+    <div class="dialog-actions">
+      <button class="button button-outline" type="button" data-close-dialog="order-review-dialog">Close Summary</button>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="#home">
+      <img src="assets/sawai-logo.png" alt="Gold coin emblem for Sawai Masale on a dark background, featuring the Marathi text सवाई मसाले and - परंपरा ७५ वर्षांची -" width="42" height="42">
+      <span><strong>सवाई मसाले</strong><small>चव उभ्या महाराष्ट्राची</small></span>
+    </a>
+    <div class="footer-contact-row">
+      <a href="tel:+918799914640" class="footer-phone-link" data-shop-phone aria-label="Call Sawai Masale Tulshibaug">☎️ +91 87999 14640</a>
+      <button type="button" id="save-contact-btn" class="footer-save-contact-btn" aria-label="Save Sawai Masale Tulshibaug to Contacts">
+        Save Contact
+      </button>
+    </div>
+  </footer>
+  <button class="floating-cart-button" id="floating-cart-button" type="button" aria-label="Open cart, 0 packets" aria-haspopup="dialog" aria-controls="cart-dialog">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
+    <span class="cart-count" id="floating-cart-count">0</span>
+  </button>
+  <nav class="mobile-contact-bar" aria-label="Quick contact">
+    <a href="#" data-shop-phone>☎ Call</a>
+    <a href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+  </nav>
+  <div class="image-lightbox" id="image-lightbox" hidden role="dialog" aria-modal="true" aria-label="Product image preview">
+    <div class="image-lightbox-card">
+      <button class="image-lightbox-close" id="image-lightbox-close" type="button" aria-label="Close image preview">✕</button>
+      <img id="image-lightbox-img" src="" alt="">
+      <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
+    </div>
+  </div>
+</body>
+</html>

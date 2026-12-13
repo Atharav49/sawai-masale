@@ -1,0 +1,1097 @@
+const filterButtons = document.querySelectorAll(".filter-button");
+const menuSearchInput = document.querySelector("#menu-search-input");
+const voiceSearchButton = document.querySelector("#voice-search-button");
+const menuGrid = document.querySelector("#menu-grid");
+const emptyMessage = document.querySelector("#empty-message");
+const resultsMessage = document.querySelector("#results-message");
+const menuStatus = document.querySelector("#menu-status");
+const cartDialog = document.querySelector("#cart-dialog");
+const cartItems = document.querySelector("#cart-items");
+const cartTotal = document.querySelector("#cart-total");
+const cartCount = document.querySelector("#cart-count");
+const openCartButton = document.querySelector("#open-cart");
+const headerSearchButton = document.querySelector("#header-search-btn");
+const heroSection = document.querySelector("#home");
+const floatingCartButton = document.querySelector("#floating-cart-button");
+const floatingCartCount = document.querySelector("#floating-cart-count");
+const clearCartButton = document.querySelector("#clear-cart-button");
+const checkoutButton = document.querySelector("#checkout-button");
+const customerForm = document.querySelector("#customer-form");
+const checkoutDialog = document.querySelector("#checkout-dialog");
+const reviewDialog = document.querySelector("#order-review-dialog");
+const whatsappOrderLink = document.querySelector("#whatsapp-order-link");
+const whatsappReadyMessage = document.querySelector("#whatsapp-ready-message");
+const imageLightbox = document.querySelector("#image-lightbox");
+const imageLightboxImg = document.querySelector("#image-lightbox-img");
+const imageLightboxCaption = document.querySelector("#image-lightbox-caption");
+const imageLightboxClose = document.querySelector("#image-lightbox-close");
+const cartStorageKey = "sawai-masale-cart-v1";
+
+const products = window.SAWAI_PRODUCTS;
+const menuSections = window.SAWAI_MENU_SECTIONS;
+const productById = new Map(products.map((product) => [product.id, product]));
+
+const SEARCH_SYNONYMS = {
+  "कांदा": "kanda",
+  "लसूण": "lasun",
+  "लसून": "lasun",
+  "lahsun": "lasun",
+  "lasoon": "lasun",
+  "lassun": "lasun",
+  "चिकन": "chicken",
+  "मटण": "mutton",
+  "मटन": "mutton",
+  "मिसळ": "misal",
+  "misal": "misal",
+  "रस्सा": "rassa",
+  "सुक्का": "sukka",
+  "suka": "sukka",
+  "बिर्याणी": "biryani",
+  "कोल्हापुरी": "kolhapuri",
+  "कोल्हापूरी": "kolhapuri",
+  "kolhapuri": "kolhapuri",
+  "सावजी": "saoji",
+  "savji": "saoji",
+  "वऱ्हाडी": "varhadi",
+  "वर्हाडी": "varhadi",
+  "खानदेशी": "khandeshi",
+  "खान्देशी": "khandeshi",
+  "चटणी": "chutney",
+  "लोणचे": "pickle",
+  "lonche": "pickle",
+  "हळद": "turmeric",
+  "halad": "turmeric",
+  "मिरची": "chilli",
+  "mirchi": "chilli",
+  "धने": "coriander",
+  "जिरे": "cumin",
+  "जीरे": "cumin",
+  "jeera": "cumin",
+  "गरम": "garam",
+  "संडे": "sunday",
+  "स्पेशल": "special",
+  "गोडा": "goda",
+  "काळा": "kala",
+  "kala": "kala",
+  "सवाई": "sawai",
+  "सोहम": "soham",
+  "हिंग": "hing",
+  "हींग": "hing",
+  "hing": "hing",
+  "asafoetida": "hing",
+  "dedhia": "dedhia",
+  "dedhiya": "dedhia",
+  "देधिया": "dedhia",
+  "मसाला": "masala",
+  "मसाले": "masala",
+  "masale": "masala"
+};
+
+const STOP_WORDS = new Set([
+  "show", "me", "give", "find", "search", "for", "all", "the", "a", "an",
+  "want", "need", "i", "please", "kind", "of", "about", "with", "masala",
+  "दखा", "दाखवा", "मला", "हवे", "पाहिजे"
+]);
+
+function normalizeSearchTokens(rawQuery, { stripGenericMasala = true } = {}) {
+  if (!rawQuery) return [];
+  const rawTokens = rawQuery
+    .toLowerCase()
+    .replace(/[.,!?/\\-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => SEARCH_SYNONYMS[word] || word);
+
+  const withoutFillers = rawTokens.filter((word) => word === "masala" || !STOP_WORDS.has(word));
+  if (stripGenericMasala && withoutFillers.some((word) => word !== "masala")) {
+    return withoutFillers.filter((word) => word !== "masala");
+  }
+  return withoutFillers;
+}
+
+const productSearchIndex = new Map(
+  products.map((product) => {
+    const rawFields = [
+      product.name,
+      product.englishName,
+      product.baseId.replace(/-/g, " "),
+      product.category
+    ].filter(Boolean).join(" ");
+    const normalizedTokens = normalizeSearchTokens(rawFields, { stripGenericMasala: false });
+    return [product.id, `${rawFields.toLowerCase()} ${normalizedTokens.join(" ")}`];
+  })
+);
+
+function productMatchesTokens(product, queryTokens) {
+  if (queryTokens.length === 0) return true;
+  const searchableText = productSearchIndex.get(product.id) || "";
+  return queryTokens.every((token) => searchableText.includes(token));
+}
+
+function setActiveFilter(filterValue) {
+  activeFilter = filterValue;
+  filterButtons.forEach((button) => {
+    const isActive = button.dataset.filter === filterValue;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+let activeFilter = "all";
+let searchQuery = "";
+let cart = loadCart();
+
+function showMenuStatus(message) {
+  menuStatus.textContent = message;
+  menuStatus.hidden = false;
+}
+
+function formatPhoneDisplay(number) {
+  const nationalNumber = number.startsWith("91") && number.length === 12
+    ? number.slice(2)
+    : null;
+  return nationalNumber
+    ? `+91 ${nationalNumber.slice(0, 5)} ${nationalNumber.slice(5)}`
+    : `+${number}`;
+}
+
+function renderShopExecutives() {
+  const container = document.querySelector("#contact-executives");
+  if (!container) return;
+
+  const executives = Array.isArray(window.SAWAI_SHOP_CONFIG.executives)
+    ? window.SAWAI_SHOP_CONFIG.executives.filter((exec) => exec && exec.name && /^\d{10,15}$/.test(exec.phone))
+    : [];
+
+  container.replaceChildren();
+  if (executives.length === 0) {
+    container.hidden = true;
+    return;
+  }
+
+  container.hidden = false;
+  container.append(makeElement("small", "contact-executives-heading", "Shop Executives"));
+
+  executives.forEach((exec) => {
+    const row = makeElement("div", "contact-executive-row");
+    const info = makeElement("div", "contact-executive-info");
+    info.append(makeElement("strong", "", exec.name));
+    if (exec.role) {
+      info.append(makeElement("small", "", exec.role));
+    }
+
+    const actions = makeElement("div", "contact-executive-actions");
+    const phoneLink = makeElement("a", "contact-executive-phone", formatPhoneDisplay(exec.phone));
+    phoneLink.href = `tel:+${exec.phone}`;
+
+    const waLink = makeElement("a", "contact-executive-wa", "WhatsApp ↗");
+    waLink.href = `https://wa.me/${exec.phone}`;
+    waLink.target = "_blank";
+    waLink.rel = "noopener noreferrer";
+
+    actions.append(phoneLink, waLink);
+    row.append(info, actions);
+    container.append(row);
+  });
+}
+
+function configureShopContact() {
+  const number = window.SAWAI_SHOP_CONFIG.whatsappNumber;
+  if (!/^\d{10,15}$/.test(number)) {
+    showMenuStatus("The shop WhatsApp number is invalid. Check the international number in products.js.");
+    renderShopExecutives();
+    return;
+  }
+
+  const displayNumber = formatPhoneDisplay(number);
+
+  document.querySelectorAll("[data-shop-phone]").forEach((link) => {
+    link.href = `tel:+${number}`;
+  });
+  document.querySelectorAll("[data-shop-whatsapp]").forEach((link) => {
+    link.href = `https://wa.me/${number}`;
+  });
+  document.querySelector(".contact-number").textContent = displayNumber;
+  const footerPhone = document.querySelector(".footer-phone, .footer-phone-link");
+  if (footerPhone) {
+    footerPhone.textContent = `☎️ ${displayNumber}`;
+  }
+  renderShopExecutives();
+}
+
+function loadCart() {
+  try {
+    const storedCart = localStorage.getItem(cartStorageKey);
+    if (!storedCart) return [];
+
+    const savedItems = JSON.parse(storedCart);
+    if (!Array.isArray(savedItems)) throw new TypeError("Saved cart must be an array.");
+
+    const mergedItems = new Map();
+    savedItems.forEach((item) => {
+      if (!item
+        || !productById.has(item.productId)
+        || !Number.isInteger(item.quantity)
+        || item.quantity <= 0) return;
+
+      mergedItems.set(item.productId, (mergedItems.get(item.productId) || 0) + item.quantity);
+    });
+    return [...mergedItems].map(([productId, quantity]) => ({ productId, quantity }));
+  } catch (error) {
+    console.error("Could not read the saved cart.", error);
+    showMenuStatus("The saved cart could not be read. A new cart has been started.");
+    return [];
+  }
+}
+
+function saveCart() {
+  try {
+    localStorage.setItem(cartStorageKey, JSON.stringify(cart));
+  } catch (error) {
+    console.error("Could not save the cart.", error);
+    showMenuStatus("The cart could not be saved in this browser. It may be lost when this page closes.");
+  }
+}
+
+function makeElement(tagName, className, text) {
+  const element = document.createElement(tagName);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function createMenuProductRow(product) {
+  const row = makeElement("li", "menu-product-row");
+  row.dataset.baseId = product.baseId;
+
+  const summary = makeElement("div", "menu-product-summary");
+  const variants = product.variants.filter((variant) => variant.available !== false);
+
+  const thumbButton = makeElement("button", "menu-product-thumb-btn");
+  thumbButton.type = "button";
+  thumbButton.setAttribute("aria-label", `View ${product.name} image`);
+
+  const thumbImg = makeElement("img", "menu-product-thumb");
+  thumbImg.src = product.image || "assets/product-placeholder.svg";
+  thumbImg.alt = product.name;
+  thumbImg.loading = "lazy";
+  thumbImg.onerror = () => {
+    thumbImg.onerror = null;
+    thumbImg.src = "assets/product-placeholder.svg";
+  };
+  thumbButton.append(thumbImg);
+
+  const titleGroup = makeElement("div", "menu-product-title");
+  const name = makeElement("span", "menu-product-name", product.name);
+  name.title = product.description;
+  titleGroup.append(name);
+  if (product.englishName) {
+    titleGroup.append(makeElement("small", "menu-product-en", product.englishName));
+  }
+  const openButton = makeElement("button", "menu-open-picker", "Add to Cart");
+  openButton.type = "button";
+  openButton.disabled = variants.length === 0;
+  openButton.dataset.openPicker = product.baseId;
+  openButton.setAttribute("aria-expanded", "false");
+  openButton.setAttribute("aria-controls", `menu-picker-${product.baseId}`);
+  summary.append(thumbButton, titleGroup, openButton);
+
+  const picker = makeElement("div", "menu-product-picker");
+  picker.id = `menu-picker-${product.baseId}`;
+  picker.hidden = true;
+  const sizeSelect = makeElement("select", "menu-size-select");
+  sizeSelect.id = `menu-size-${product.baseId}`;
+  sizeSelect.dataset.variantSelect = product.baseId;
+  sizeSelect.disabled = variants.length === 0;
+  variants.forEach((variant) => {
+    const option = makeElement("option", "", variant.unit);
+    option.value = variant.id;
+    sizeSelect.append(option);
+  });
+  const sizeLabel = makeElement("label", "menu-size-field");
+  sizeLabel.append(makeElement("span", "", "Packet Size"), sizeSelect);
+  picker.append(sizeLabel);
+
+  const quantityRow = makeElement("div", "menu-picker-quantity");
+  quantityRow.append(makeElement("span", "", "Packets"));
+  const controls = makeElement("div", "quantity-controls");
+  const decrease = makeElement("button", "", "−");
+  decrease.type = "button";
+  decrease.dataset.pickerQuantity = "-1";
+  decrease.disabled = true;
+  decrease.setAttribute("aria-label", `Decrease ${product.name} packet quantity`);
+  const count = makeElement("span", "menu-picker-count", "0");
+  count.setAttribute("aria-live", "polite");
+  const increase = makeElement("button", "", "+");
+  increase.type = "button";
+  increase.dataset.pickerQuantity = "1";
+  increase.disabled = variants.length === 0;
+  increase.setAttribute("aria-label", `Increase ${product.name} packet quantity`);
+  controls.append(decrease, count, increase);
+  quantityRow.append(controls);
+  picker.append(quantityRow);
+
+  row.append(summary, picker);
+  const initialProductId = sizeSelect.value;
+  const initialCartItem = cart.find((item) => item.productId === initialProductId);
+  const initialQuantity = initialCartItem ? initialCartItem.quantity : 0;
+  count.textContent = String(initialQuantity);
+  decrease.disabled = initialQuantity === 0;
+  return row;
+}
+
+function updateFilterCounts() {
+  const categoryCounts = new Map();
+  const allBaseIds = new Set();
+
+  products.forEach((product) => {
+    allBaseIds.add(product.baseId);
+    if (!categoryCounts.has(product.category)) {
+      categoryCounts.set(product.category, new Set());
+    }
+    categoryCounts.get(product.category).add(product.baseId);
+  });
+
+  filterButtons.forEach((button) => {
+    const filter = button.dataset.filter;
+    const baseLabel = button.dataset.label || button.textContent.trim();
+    button.dataset.label = baseLabel;
+    const count = filter === "all"
+      ? allBaseIds.size
+      : (categoryCounts.get(filter) ? categoryCounts.get(filter).size : 0);
+    button.textContent = `${baseLabel} (${count})`;
+  });
+}
+
+function renderMenu() {
+  const queryTokens = normalizeSearchTokens(searchQuery);
+  const visibleProducts = products.filter((product) => {
+    const matchesCategory = activeFilter === "all" || product.category === activeFilter;
+    if (!matchesCategory) return false;
+    return productMatchesTokens(product, queryTokens);
+  });
+  const groupedProducts = new Map();
+
+  visibleProducts.forEach((product) => {
+    if (!groupedProducts.has(product.baseId)) {
+      groupedProducts.set(product.baseId, {
+        baseId: product.baseId,
+        name: product.name,
+        englishName: product.englishName,
+        category: product.category,
+        menuSection: product.menuSection,
+        image: product.image || "assets/product-placeholder.svg",
+        description: product.description,
+        variants: []
+      });
+    }
+    groupedProducts.get(product.baseId).variants.push(product);
+  });
+
+  menuGrid.replaceChildren();
+  let visibleSections = 0;
+  menuSections.forEach((section, index) => {
+    const sectionProducts = [...groupedProducts.values()]
+      .filter((product) => product.menuSection === section.id);
+    if (sectionProducts.length === 0) return;
+
+    const card = makeElement("article", "menu-card");
+    card.id = section.id;
+    card.dataset.menuSection = section.id;
+    const heading = makeElement("div", "card-heading");
+    heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
+    heading.append(makeElement("h3", "", section.label));
+    card.append(heading);
+
+    const list = makeElement("ul", "menu-product-list");
+    sectionProducts.forEach((product) => {
+      list.append(createMenuProductRow(product));
+    });
+
+    card.append(list);
+    menuGrid.append(card);
+    visibleSections += 1;
+  });
+
+  emptyMessage.hidden = visibleSections > 0;
+  resultsMessage.textContent = `${visibleProducts.length} packet sizes`;
+  syncMenuQuantities();
+  updateFloatingCartPosition();
+}
+
+function persistAndRenderCart() {
+  saveCart();
+  renderCart();
+  syncMenuQuantities();
+}
+
+function getCartQuantity(productId) {
+  const item = cart.find((entry) => entry.productId === productId);
+  return item ? item.quantity : 0;
+}
+
+function getBaseProductTotal(baseId) {
+  return cart.reduce((total, item) => {
+    const product = productById.get(item.productId);
+    return product && product.baseId === baseId ? total + item.quantity : total;
+  }, 0);
+}
+
+function syncMenuQuantities() {
+  menuGrid.querySelectorAll(".menu-product-row").forEach((row) => {
+    const productId = row.querySelector("[data-variant-select]").value;
+    const quantity = getCartQuantity(productId);
+    const totalSelected = getBaseProductTotal(row.dataset.baseId);
+    row.querySelector(".menu-picker-count").textContent = String(quantity);
+    row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
+    row.classList.toggle("is-selected", totalSelected > 0);
+    row.querySelector("button[data-open-picker]").textContent =
+      totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart";
+  });
+}
+
+function setCartQuantity(productId, quantity) {
+  const product = productById.get(productId);
+  if (!product || product.available === false || !product.unit || !Number.isInteger(quantity) || quantity < 0) return;
+
+  const existingItem = cart.find((item) => item.productId === productId);
+  if (quantity === 0) {
+    cart = cart.filter((item) => item.productId !== productId);
+  } else if (existingItem) {
+    existingItem.quantity = quantity;
+  } else {
+    cart.push({ productId, quantity });
+  }
+
+  persistAndRenderCart();
+}
+
+function updateCartQuantity(productId, amount) {
+  const item = cart.find((entry) => entry.productId === productId);
+  if (!item) return;
+
+  setCartQuantity(productId, Math.max(0, item.quantity + amount));
+}
+
+function removeFromCart(productId) {
+  cart = cart.filter((item) => item.productId !== productId);
+  persistAndRenderCart();
+}
+
+function createCartItem(item, product) {
+  const row = makeElement("article", "cart-item");
+  const image = makeElement("img", "cart-item-image");
+  image.src = product.image || "assets/product-placeholder.svg";
+  image.alt = "";
+  row.append(image);
+
+  const details = makeElement("div", "cart-item-details");
+  details.append(makeElement("h3", "", product.name));
+  if (product.englishName) {
+    details.append(makeElement("p", "cart-item-en", product.englishName));
+  }
+  details.append(makeElement("p", "cart-item-meta", `Packet Size: ${product.unit}`));
+  const controls = makeElement("div", "quantity-controls");
+  controls.append(makeElement("span", "cart-quantity-label", "Packets:"));
+
+  const decrease = makeElement("button", "", "−");
+  decrease.type = "button";
+  decrease.dataset.cartAction = "decrease";
+  decrease.dataset.productId = product.id;
+  decrease.disabled = item.quantity <= 1;
+  decrease.setAttribute("aria-label", `Decrease ${product.name} quantity`);
+  const quantity = makeElement("span", "", String(item.quantity));
+  quantity.setAttribute("aria-live", "polite");
+  const increase = makeElement("button", "", "+");
+  increase.type = "button";
+  increase.dataset.cartAction = "increase";
+  increase.dataset.productId = product.id;
+  increase.setAttribute("aria-label", `Increase ${product.name} quantity`);
+  controls.append(decrease, quantity, increase);
+  details.append(controls);
+  row.append(details);
+
+  const right = makeElement("div", "cart-item-end");
+  const remove = makeElement("button", "remove-cart-item", "Remove");
+  remove.type = "button";
+  remove.dataset.cartAction = "remove";
+  remove.dataset.productId = product.id;
+  right.append(remove);
+  row.append(right);
+  return row;
+}
+
+function renderCart() {
+  cartItems.replaceChildren();
+  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const countText = String(itemCount);
+  const ariaLabel = `Open cart, ${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
+  cartCount.textContent = countText;
+  floatingCartCount.textContent = countText;
+  openCartButton.setAttribute("aria-label", ariaLabel);
+  floatingCartButton.setAttribute("aria-label", ariaLabel);
+
+  if (cart.length === 0) {
+    const empty = makeElement("div", "cart-empty");
+    empty.append(makeElement("p", "", "Your cart is empty."));
+    const browse = makeElement("button", "button button-gold", "Continue Shopping");
+    browse.type = "button";
+    browse.id = "browse-products";
+    empty.append(browse);
+    cartItems.append(empty);
+    cartTotal.textContent = "0 packets";
+    document.querySelector("#cart-order-notice").hidden = true;
+    clearCartButton.disabled = true;
+    checkoutButton.disabled = true;
+    return;
+  }
+
+  document.querySelector("#cart-order-notice").hidden = false;
+  clearCartButton.disabled = false;
+  cart.forEach((item) => {
+    const product = productById.get(item.productId);
+    if (!product) return;
+    cartItems.append(createCartItem(item, product));
+  });
+
+  cartTotal.textContent = `${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
+  checkoutButton.disabled = false;
+}
+
+function normalizeIndianMobile(value) {
+  const digits = value.replace(/\D/g, "");
+  const nationalNumber = digits.length === 12 && digits.startsWith("91")
+    ? digits.slice(2)
+    : digits;
+  return /^[6-9]\d{9}$/.test(nationalNumber) ? `+91 ${nationalNumber}` : null;
+}
+
+function buildWhatsAppMessage(details) {
+  const totalPackets = cart.reduce((total, item) => total + item.quantity, 0);
+  const totalProducts = new Set(cart.map((item) => productById.get(item.productId).baseId)).size;
+  const orderItems = cart.map((item, index) => {
+    const product = productById.get(item.productId);
+    const packetLabel = item.quantity === 1 ? "packet" : "packets";
+    return [
+      `${index + 1}. *${product.name}*`,
+      `Packet Size: ${product.unit}`,
+      `*Quantity: ${item.quantity} ${packetLabel}*`
+    ].join("\n");
+  }).join("\n\n");
+  const lines = [
+    "🛒 *NEW CUSTOMER ORDER*",
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "👤 *CUSTOMER INFORMATION*",
+    "",
+    `Customer Name: ${details.name}`,
+    `Mobile Number: ${details.mobile}`,
+    `Delivery Address: ${details.address}`,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "📦 *ORDER DETAILS*",
+    "",
+    orderItems,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "📊 *ORDER SUMMARY*",
+    "",
+    `Total Different Products: ${totalProducts}`,
+    `Total Packets: ${totalPackets}`,
+    "",
+    `Additional Notes: ${details.notes || "None"}`,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "🙏 *Thank you for your order!*"
+  ];
+  return lines.join("\n");
+}
+
+function renderReview(details) {
+  const reviewCustomer = document.querySelector("#review-customer");
+  const reviewItems = document.querySelector("#review-items");
+  reviewCustomer.replaceChildren();
+  reviewItems.replaceChildren();
+
+  [
+    `Name: ${details.name}`,
+    `Mobile: ${details.mobile}`,
+    `Address: ${details.address}`,
+    ...(details.notes ? [`Additional Notes: ${details.notes}`] : [])
+  ].forEach((line) => reviewCustomer.append(makeElement("p", "", line)));
+
+  cart.forEach((item, index) => {
+    const product = productById.get(item.productId);
+    const row = makeElement("div", "review-item");
+    const description = makeElement("div", "");
+    description.append(makeElement("strong", "", `${index + 1}. ${product.name}`));
+    description.append(makeElement("span", "", `Packet Size: ${product.unit} · Quantity: ${item.quantity} ${item.quantity === 1 ? "packet" : "packets"}`));
+    row.append(description);
+    reviewItems.append(row);
+  });
+
+  const totalPackets = cart.reduce((total, item) => total + item.quantity, 0);
+  document.querySelector("#review-total").textContent = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
+  const shopNumber = window.SAWAI_SHOP_CONFIG.whatsappNumber;
+  if (!/^\d{10,15}$/.test(shopNumber)) {
+    whatsappOrderLink.hidden = true;
+    showMenuStatus("The WhatsApp number is invalid. Check the international number in products.js.");
+    return;
+  }
+
+  const message = buildWhatsAppMessage(details);
+  whatsappOrderLink.href = `https://wa.me/${shopNumber}?text=${encodeURIComponent(message)}`;
+  whatsappOrderLink.hidden = false;
+  whatsappReadyMessage.hidden = true;
+}
+
+if (menuSearchInput) {
+  menuSearchInput.addEventListener("input", (event) => {
+    searchQuery = event.target.value.trim().toLowerCase();
+    renderMenu();
+  });
+}
+
+function setupVoiceSearch() {
+  if (!voiceSearchButton || !menuSearchInput) return;
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    voiceSearchButton.hidden = true;
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 3;
+
+  const defaultPlaceholder = menuSearchInput.placeholder;
+  let isListening = false;
+
+  function resetVoiceState() {
+    isListening = false;
+    voiceSearchButton.classList.remove("is-listening");
+    voiceSearchButton.setAttribute("aria-pressed", "false");
+    menuSearchInput.placeholder = defaultPlaceholder;
+  }
+
+  voiceSearchButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (isListening) {
+      recognition.stop();
+      return;
+    }
+
+    if (activeFilter !== "all") {
+      setActiveFilter("all");
+      renderMenu();
+    }
+
+    isListening = true;
+    voiceSearchButton.classList.add("is-listening");
+    voiceSearchButton.setAttribute("aria-pressed", "true");
+    menuSearchInput.placeholder = "Listening... / बोला...";
+    try {
+      recognition.start();
+    } catch {
+      resetVoiceState();
+    }
+  });
+
+  recognition.onresult = (event) => {
+    const results = Array.from(event.results);
+    const prefix = results.slice(0, -1).map((result) => result[0].transcript).join(" ");
+    const lastResult = results[results.length - 1];
+    const candidates = lastResult
+      ? Array.from(lastResult).map((alternative) =>
+          [prefix, alternative.transcript].filter(Boolean).join(" ").replace(/\.+$/, "").trim()
+        )
+      : [];
+    const transcript =
+      candidates.find((candidate) => {
+        const tokens = normalizeSearchTokens(candidate);
+        return tokens.length > 0 && products.some((product) => productMatchesTokens(product, tokens));
+      }) || candidates[0] || "";
+
+    menuSearchInput.value = transcript;
+    searchQuery = transcript.trim().toLowerCase();
+    renderMenu();
+  };
+
+  recognition.onend = () => {
+    resetVoiceState();
+  };
+
+  recognition.onerror = (event) => {
+    resetVoiceState();
+    if (event.error === "not-allowed") {
+      showMenuStatus("Microphone access was denied. Please allow microphone permission to search by voice.");
+    }
+  };
+}
+
+setupVoiceSearch();
+
+filterButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    setActiveFilter(button.dataset.filter);
+    renderMenu();
+  });
+});
+
+let lastFocusedThumb = null;
+
+function openImageLightbox(thumbImg, triggerButton) {
+  if (!imageLightbox || !imageLightboxImg || !imageLightboxCaption) return;
+  imageLightboxImg.src = thumbImg.currentSrc || thumbImg.src;
+  imageLightboxImg.alt = thumbImg.alt;
+  imageLightboxCaption.textContent = thumbImg.alt;
+  imageLightbox.hidden = false;
+  lastFocusedThumb = triggerButton || null;
+  if (imageLightboxClose) imageLightboxClose.focus();
+}
+
+function closeImageLightbox() {
+  if (!imageLightbox || imageLightbox.hidden) return;
+  imageLightbox.hidden = true;
+  if (lastFocusedThumb && lastFocusedThumb.isConnected) {
+    lastFocusedThumb.focus();
+  }
+  lastFocusedThumb = null;
+}
+
+if (imageLightboxClose) {
+  imageLightboxClose.addEventListener("click", closeImageLightbox);
+}
+
+if (imageLightbox) {
+  imageLightbox.addEventListener("click", (event) => {
+    if (event.target === imageLightbox) {
+      closeImageLightbox();
+    }
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && imageLightbox && !imageLightbox.hidden) {
+    closeImageLightbox();
+  }
+});
+
+menuGrid.addEventListener("click", (event) => {
+  const thumbButton = event.target.closest(".menu-product-thumb-btn");
+  if (thumbButton) {
+    const thumbImg = thumbButton.querySelector("img");
+    if (thumbImg) {
+      openImageLightbox(thumbImg, thumbButton);
+    }
+    return;
+  }
+
+  const openButton = event.target.closest("button[data-open-picker]");
+  if (openButton) {
+    const currentRow = openButton.closest(".menu-product-row");
+    const currentPicker = currentRow.querySelector(".menu-product-picker");
+    const willOpen = currentPicker.hidden;
+
+    menuGrid.querySelectorAll(".menu-product-row").forEach((row) => {
+      const picker = row.querySelector(".menu-product-picker");
+      const button = row.querySelector("button[data-open-picker]");
+      const isTarget = row === currentRow && willOpen;
+      picker.hidden = !isTarget;
+      button.setAttribute("aria-expanded", String(isTarget));
+    });
+    return;
+  }
+
+  const quantityButton = event.target.closest("button[data-picker-quantity]");
+  if (quantityButton) {
+    const row = quantityButton.closest(".menu-product-row");
+    const productId = row.querySelector("select[data-variant-select]").value;
+    const quantity = getCartQuantity(productId) + Number(quantityButton.dataset.pickerQuantity);
+    setCartQuantity(productId, Math.max(0, quantity));
+  }
+});
+
+menuGrid.addEventListener("change", (event) => {
+  const sizeSelect = event.target.closest("select[data-variant-select]");
+  if (!sizeSelect) return;
+
+  const row = sizeSelect.closest(".menu-product-row");
+  const quantity = getCartQuantity(sizeSelect.value);
+  row.querySelector(".menu-picker-count").textContent = String(quantity);
+  row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
+});
+
+function openCartDialog() {
+  renderCart();
+  cartDialog.showModal();
+}
+
+[openCartButton, floatingCartButton].forEach((button) => {
+  button.addEventListener("click", openCartDialog);
+});
+
+cartItems.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-cart-action]");
+  if (button) {
+    const { cartAction, productId } = button.dataset;
+    if (cartAction === "increase") updateCartQuantity(productId, 1);
+    if (cartAction === "decrease") updateCartQuantity(productId, -1);
+    if (cartAction === "remove") removeFromCart(productId);
+    return;
+  }
+
+  if (event.target.closest("#browse-products")) {
+    cartDialog.close();
+    document.querySelector("#menu").scrollIntoView({ behavior: "smooth" });
+  }
+});
+
+document.querySelector("#continue-shopping").addEventListener("click", () => {
+  cartDialog.close();
+  document.querySelector("#menu").scrollIntoView({ behavior: "smooth" });
+});
+
+clearCartButton.addEventListener("click", () => {
+  if (cart.length === 0) return;
+  cart = [];
+  persistAndRenderCart();
+});
+
+checkoutButton.addEventListener("click", () => {
+  if (checkoutButton.disabled || cart.length === 0) return;
+  cartDialog.close();
+  checkoutDialog.showModal();
+});
+
+customerForm.querySelectorAll("input, textarea").forEach((field) => {
+  field.addEventListener("input", () => field.setCustomValidity(""));
+});
+
+customerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const nameInput = customerForm.elements.namedItem("name");
+  const mobileInput = customerForm.elements.namedItem("mobile");
+  const addressInput = customerForm.elements.namedItem("address");
+  const normalizedMobile = normalizeIndianMobile(mobileInput.value);
+  nameInput.setCustomValidity(nameInput.value.trim() ? "" : "Please enter your name.");
+  mobileInput.setCustomValidity(normalizedMobile ? "" : "Enter a valid 10-digit Indian mobile number.");
+  addressInput.setCustomValidity(addressInput.value.trim() ? "" : "Please enter your full delivery address.");
+  if (!customerForm.reportValidity()) return;
+
+  const details = {
+    name: nameInput.value.trim(),
+    mobile: normalizedMobile,
+    address: addressInput.value.trim(),
+    notes: customerForm.elements.namedItem("notes").value.trim()
+  };
+  renderReview(details);
+  checkoutDialog.close();
+  reviewDialog.showModal();
+});
+
+whatsappOrderLink.addEventListener("click", () => {
+  whatsappReadyMessage.hidden = false;
+});
+
+document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.getElementById(button.dataset.closeDialog).close();
+  });
+});
+
+configureShopContact();
+updateFilterCounts();
+renderMenu();
+renderCart();
+
+if (headerSearchButton && menuSearchInput) {
+  headerSearchButton.addEventListener("click", () => {
+    const target = document.querySelector("#products") || document.querySelector("#menu");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    setTimeout(() => {
+      menuSearchInput.focus({ preventScroll: true });
+    }, 250);
+  });
+}
+
+function setupHeroCarousel() {
+  if (!heroSection) return;
+  const slides = Array.from(heroSection.querySelectorAll(".hero-slide"));
+  const dots = Array.from(heroSection.querySelectorAll(".hero-dot"));
+  const prevButton = heroSection.querySelector("#hero-prev");
+  const nextButton = heroSection.querySelector("#hero-next");
+  const counter = heroSection.querySelector("#hero-counter");
+  if (slides.length === 0) return;
+
+  let currentIndex = 0;
+  let autoTimer = null;
+  let touchStartX = null;
+
+  function showSlide(index) {
+    currentIndex = (index + slides.length) % slides.length;
+    slides.forEach((slide, i) => {
+      const isActive = i === currentIndex;
+      slide.classList.toggle("is-active", isActive);
+      slide.setAttribute("aria-hidden", String(!isActive));
+    });
+    dots.forEach((dot, i) => {
+      const isActive = i === currentIndex;
+      dot.classList.toggle("is-active", isActive);
+      dot.setAttribute("aria-current", String(isActive));
+    });
+    if (counter) {
+      counter.textContent = `${String(currentIndex + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+    }
+  }
+
+  function startAutoPlay() {
+    stopAutoPlay();
+    autoTimer = setInterval(() => {
+      showSlide(currentIndex + 1);
+    }, 6000);
+  }
+
+  function stopAutoPlay() {
+    if (autoTimer !== null) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  if (prevButton) {
+    prevButton.addEventListener("click", () => {
+      showSlide(currentIndex - 1);
+      startAutoPlay();
+    });
+  }
+
+  if (nextButton) {
+    nextButton.addEventListener("click", () => {
+      showSlide(currentIndex + 1);
+      startAutoPlay();
+    });
+  }
+
+  dots.forEach((dot) => {
+    dot.addEventListener("click", () => {
+      const targetIndex = Number(dot.dataset.slide);
+      if (!Number.isNaN(targetIndex)) {
+        showSlide(targetIndex);
+        startAutoPlay();
+      }
+    });
+  });
+
+  heroSection.addEventListener("mouseenter", stopAutoPlay);
+  heroSection.addEventListener("mouseleave", startAutoPlay);
+  heroSection.addEventListener("focusin", stopAutoPlay);
+  heroSection.addEventListener("focusout", startAutoPlay);
+
+  heroSection.addEventListener("touchstart", (event) => {
+    if (event.touches.length === 1) {
+      touchStartX = event.touches[0].clientX;
+    }
+  }, { passive: true });
+
+  heroSection.addEventListener("touchend", (event) => {
+    if (touchStartX === null || event.changedTouches.length === 0) return;
+    const deltaX = event.changedTouches[0].clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(deltaX) > 40) {
+      showSlide(deltaX < 0 ? currentIndex + 1 : currentIndex - 1);
+      startAutoPlay();
+    }
+  }, { passive: true });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const tag = document.activeElement ? document.activeElement.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (document.querySelector("dialog[open]") || (imageLightbox && !imageLightbox.hidden)) return;
+    showSlide(event.key === "ArrowLeft" ? currentIndex - 1 : currentIndex + 1);
+    startAutoPlay();
+  });
+
+  showSlide(0);
+  startAutoPlay();
+}
+
+setupHeroCarousel();
+
+function updateFloatingCartPosition() {
+  const floatingCart = floatingCartButton || document.querySelector(".floating-cart-btn, .floating-cart-button, #floating-cart-button");
+  const footer = document.querySelector(".site-footer, footer");
+  if (!floatingCart || !footer) return;
+
+  const isMobile = window.matchMedia("(max-width: 620px)").matches;
+  const baseBottom = isMobile ? 72 : 24;
+  const bufferGap = 16;
+  const footerTop = footer.getBoundingClientRect().top;
+  const viewportHeight = window.innerHeight;
+
+  if (footerTop < viewportHeight) {
+    const overlap = viewportHeight - footerTop;
+    floatingCart.style.bottom = `${Math.max(baseBottom, overlap + bufferGap)}px`;
+  } else if (isMobile) {
+    floatingCart.style.bottom = "";
+  } else {
+    floatingCart.style.bottom = `${baseBottom}px`;
+  }
+}
+
+window.addEventListener("scroll", updateFloatingCartPosition, { passive: true });
+window.addEventListener("resize", updateFloatingCartPosition);
+window.addEventListener("DOMContentLoaded", updateFloatingCartPosition);
+
+if (heroSection && floatingCartButton) {
+  if ("IntersectionObserver" in window) {
+    const heroObserver = new IntersectionObserver(
+      ([entry]) => {
+        floatingCartButton.classList.toggle("is-visible", !entry.isIntersecting);
+      },
+      { threshold: 0.25 }
+    );
+    heroObserver.observe(heroSection);
+  } else {
+    floatingCartButton.classList.add("is-visible");
+  }
+}
+
+updateFloatingCartPosition();
+
+const saveContactBtn = document.getElementById("save-contact-btn");
+if (saveContactBtn) {
+  saveContactBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+
+    const vcard = [
+      "BEGIN:VCARD",
+      "VERSION:3.0",
+      "N:Tulshibaug;Sawai Masale;;;",
+      "FN:Sawai Masale Tulshibaug",
+      "ORG:Sawai Masale Tulshibaug",
+      "TEL;TYPE=CELL,VOICE:+918799914640",
+      "END:VCARD"
+    ].join("\r\n");
+
+    const blob = new Blob([vcard], { type: "text/vcard;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const tempLink = document.createElement("a");
+    tempLink.href = url;
+    tempLink.download = "Sawai-Masale-Tulshibaug.vcf";
+    document.body.appendChild(tempLink);
+    tempLink.click();
+    tempLink.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
