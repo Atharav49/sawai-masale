@@ -1016,20 +1016,6 @@ body.is-owner-mode .site-header {
   background: var(--red);
   border-color: var(--red);
 }
-.owner-add-size-btn {
-  border: 1px solid #d49b2a;
-  background: #fff8e9;
-  color: #5c3a14;
-  border-radius: 8px;
-  padding: 5px 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.owner-add-size-btn:hover,
-.owner-add-size-btn:focus-visible {
-  border-color: #b78016;
-  background: #fdf0d1;
-}
 
 .owner-modal,
 .owner-product-modal {

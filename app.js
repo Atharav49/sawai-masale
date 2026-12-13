@@ -444,18 +444,12 @@ function createMenuProductRow(product) {
     editBtn.dataset.ownerAction = "edit";
     editBtn.dataset.baseId = product.baseId;
 
-    const addSizeBtn = makeElement("button", "owner-inline-btn owner-card-btn owner-add-size-btn", "+ Size");
-    addSizeBtn.type = "button";
-    addSizeBtn.dataset.ownerAction = "add-size";
-    addSizeBtn.dataset.baseId = product.baseId;
-    addSizeBtn.dataset.id = (product.variants[0] && product.variants[0].id) || product.baseId;
-
     const deleteBtn = makeElement("button", "owner-inline-btn owner-delete-btn", "🗑️ Remove");
     deleteBtn.type = "button";
     deleteBtn.dataset.ownerAction = "delete";
     deleteBtn.dataset.baseId = product.baseId;
 
-    ownerControls.append(toggleBtn, editBtn, addSizeBtn, deleteBtn);
+    ownerControls.append(toggleBtn, editBtn, deleteBtn);
     row.append(ownerControls);
   }
   row.append(picker);
@@ -931,8 +925,6 @@ menuGrid.addEventListener("click", (event) => {
       toggleOwnerProductAvailability(baseId);
     } else if (ownerAction === "edit") {
       openOwnerProductModal("edit", baseId, selectedVariantId);
-    } else if (ownerAction === "add-size") {
-      openOwnerProductModal("add-size", baseId, selectedVariantId);
     } else if (ownerAction === "delete") {
       deleteOwnerProduct(baseId);
     }
@@ -1349,16 +1341,14 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
   ownerSizesList.replaceChildren();
 
   let focusInput = null;
-  if ((mode === "edit" || mode === "add-size") && baseId) {
+  if (mode === "edit" && baseId) {
     const matchingVariants = products.filter((item) => item.baseId === baseId);
     const primary = (selectedVariantId && productById.get(selectedVariantId)) || matchingVariants[0];
     if (!primary) return;
 
     editingProductState = { mode: "edit", baseId };
     if (ownerProductModalTitle) {
-      ownerProductModalTitle.innerHTML = mode === "add-size"
-        ? "Add <em>Packet Size</em>"
-        : "Edit <em>Product</em>";
+      ownerProductModalTitle.innerHTML = "Edit <em>Product</em>";
     }
     ownerProdName.value = primary.name || "";
     ownerProdEnglish.value = primary.englishName || "";
@@ -1374,10 +1364,6 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
         sortOrder: variant.sortOrder
       });
     });
-
-    if (mode === "add-size") {
-      focusInput = appendOwnerSizeRow();
-    }
   } else {
     editingProductState = { mode: "add", baseId: null };
     if (ownerProductModalTitle) {
