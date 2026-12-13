@@ -870,6 +870,41 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   .menu-product-name { font-size: 15px; }
 }
 
+.menu-hours-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border: 1px solid #dccaa6;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+.menu-hours-pill.is-closed-today {
+  border-color: rgba(169, 44, 36, 0.45);
+  background: #fceceb;
+  color: var(--red);
+  font-weight: 600;
+}
+.shop-hours-display {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #f3c969;
+  margin: 6px auto;
+  text-align: center;
+}
+.shop-hours-display.is-closed-today {
+  color: #ffd7d4;
+}
+
 .owner-login-trigger {
   padding: 4px 10px;
   border: 1px solid rgba(215, 170, 66, 0.25);

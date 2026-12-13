@@ -10,6 +10,13 @@ const FIREBASE_CONFIG = {
 };
 
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
+const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
+const DEFAULT_SHOP_HOURS = Object.freeze({
+  openTime: "10:00",
+  closeTime: "20:30",
+  note: "Monday Closed / सोमवार बंद",
+  closedToday: false
+});
 
 const filterButtons = document.querySelectorAll(".filter-button");
 const menuSearchInput = document.querySelector("#menu-search-input");
@@ -41,8 +48,20 @@ const imageLightboxClose = document.querySelector("#image-lightbox-close");
 const ownerToolbar = document.querySelector("#owner-toolbar");
 const ownerLoginTrigger = document.querySelector("#owner-login-trigger");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
+const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
 const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
 const ownerLogoutBtn = document.querySelector("#owner-logout-btn");
+const shopHoursDisplay = document.querySelector("#shop-hours-display");
+const shopHoursText = document.querySelector("#shop-hours-text");
+const menuShopHoursPill = document.querySelector("#menu-shop-hours-pill");
+const menuShopHoursText = document.querySelector("#menu-shop-hours-text");
+const ownerHoursModal = document.querySelector("#owner-hours-modal");
+const ownerHoursForm = document.querySelector("#owner-hours-form");
+const ownerOpenTimeInput = document.querySelector("#owner-open-time-input");
+const ownerCloseTimeInput = document.querySelector("#owner-close-time-input");
+const ownerShopNoteInput = document.querySelector("#owner-shop-note-input");
+const ownerShopClosedToday = document.querySelector("#owner-shop-closed-today");
+const ownerHoursError = document.querySelector("#owner-hours-error");
 const ownerAuthModal = document.querySelector("#owner-auth-modal");
 const ownerAuthForm = document.querySelector("#owner-auth-form");
 const ownerEmailInput = document.querySelector("#owner-email-input");
@@ -72,6 +91,7 @@ let isOwnerMode = false;
 let firebaseAuth = null;
 let firestoreDb = null;
 let editingProductState = null;
+let currentShopHours = { ...DEFAULT_SHOP_HOURS };
 
 const SEARCH_SYNONYMS = {
   "कांदा": "kanda",
@@ -1508,7 +1528,73 @@ async function seedInitialCatalogToFirestore() {
   }
 }
 
+function formatTime12Hour(time24) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(time24 || "").trim());
+  if (!match) return String(time24 || "").trim();
+  const hours = Number(match[1]);
+  const minutes = match[2];
+  if (!Number.isInteger(hours) || hours < 0 || hours > 23) return String(time24 || "").trim();
+  const period = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 || 12;
+  return `${hour12}:${minutes} ${period}`;
+}
+
+function normalizeShopHours(raw) {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_SHOP_HOURS };
+  }
+  return {
+    openTime: String(raw.openTime || DEFAULT_SHOP_HOURS.openTime).trim() || DEFAULT_SHOP_HOURS.openTime,
+    closeTime: String(raw.closeTime || DEFAULT_SHOP_HOURS.closeTime).trim() || DEFAULT_SHOP_HOURS.closeTime,
+    note: raw.note !== undefined ? String(raw.note).trim() : DEFAULT_SHOP_HOURS.note,
+    closedToday: Boolean(raw.closedToday)
+  };
+}
+
+function loadInitialShopHours() {
+  try {
+    const cached = localStorage.getItem(SHOP_HOURS_CACHE_KEY);
+    if (cached) {
+      return normalizeShopHours(JSON.parse(cached));
+    }
+  } catch (error) {
+    console.warn("Could not read cached shop hours.", error);
+  }
+  return { ...DEFAULT_SHOP_HOURS };
+}
+
+function formatShopHoursDisplay(info) {
+  const openLabel = formatTime12Hour(info.openTime);
+  const closeLabel = formatTime12Hour(info.closeTime);
+  const rangeText = `${openLabel} – ${closeLabel}`;
+  const noteSuffix = info.note ? ` (${info.note})` : "";
+  if (info.closedToday) {
+    return `⚠️ Today Closed / आज दुकान बंद आहे · Regular: ${rangeText}${noteSuffix}`;
+  }
+  return `Shop Timing: ${rangeText}${noteSuffix}`;
+}
+
+function applyShopHoursUpdate(info) {
+  currentShopHours = normalizeShopHours(info);
+  const displayText = formatShopHoursDisplay(currentShopHours);
+  if (shopHoursText) shopHoursText.textContent = displayText;
+  if (shopHoursDisplay) shopHoursDisplay.classList.toggle("is-closed-today", currentShopHours.closedToday);
+  if (menuShopHoursText) menuShopHoursText.textContent = displayText;
+  if (menuShopHoursPill) menuShopHoursPill.classList.toggle("is-closed-today", currentShopHours.closedToday);
+}
+
+function openOwnerHoursModal() {
+  if (!ownerHoursModal || !ownerHoursForm) return;
+  setOwnerFormError(ownerHoursError, "");
+  if (ownerOpenTimeInput) ownerOpenTimeInput.value = currentShopHours.openTime || DEFAULT_SHOP_HOURS.openTime;
+  if (ownerCloseTimeInput) ownerCloseTimeInput.value = currentShopHours.closeTime || DEFAULT_SHOP_HOURS.closeTime;
+  if (ownerShopNoteInput) ownerShopNoteInput.value = currentShopHours.note || "";
+  if (ownerShopClosedToday) ownerShopClosedToday.checked = Boolean(currentShopHours.closedToday);
+  ownerHoursModal.showModal();
+}
+
 function initFirebaseStorefront() {
+  applyShopHoursUpdate(loadInitialShopHours());
   if (ownerLoginTrigger) {
     ownerLoginTrigger.addEventListener("click", () => {
       setOwnerFormError(ownerAuthError, "");
@@ -1555,6 +1641,54 @@ function initFirebaseStorefront() {
 
   if (ownerAddProductBtn) {
     ownerAddProductBtn.addEventListener("click", () => openOwnerProductModal("add"));
+  }
+
+  if (ownerEditHoursBtn) {
+    ownerEditHoursBtn.addEventListener("click", openOwnerHoursModal);
+  }
+
+  if (ownerHoursForm) {
+    ownerHoursForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setOwnerFormError(ownerHoursError, "");
+
+      if (!firestoreDb) {
+        setOwnerFormError(ownerHoursError, "Configure FIREBASE_CONFIG in app.js to save shop timing.");
+        return;
+      }
+
+      const openTime = ownerOpenTimeInput ? ownerOpenTimeInput.value.trim() : "";
+      const closeTime = ownerCloseTimeInput ? ownerCloseTimeInput.value.trim() : "";
+      const note = ownerShopNoteInput ? ownerShopNoteInput.value.trim() : "";
+      const closedToday = ownerShopClosedToday ? ownerShopClosedToday.checked : false;
+
+      if (!openTime || !closeTime) {
+        setOwnerFormError(ownerHoursError, "Opening Time and Closing Time are required.");
+        return;
+      }
+
+      const payload = {
+        openTime,
+        closeTime,
+        note,
+        closedToday,
+        updatedAt: Date.now()
+      };
+
+      try {
+        await firestoreDb.collection("settings").doc("shopInfo").set(payload, { merge: true });
+        try {
+          localStorage.setItem(SHOP_HOURS_CACHE_KEY, JSON.stringify(normalizeShopHours(payload)));
+        } catch (cacheError) {
+          console.warn("Could not cache shop hours.", cacheError);
+        }
+        applyShopHoursUpdate(payload);
+        ownerHoursModal.close();
+      } catch (error) {
+        console.error("Failed to save shop timing.", error);
+        setOwnerFormError(ownerHoursError, error.message || "Could not save shop timing to Firestore.");
+      }
+    });
   }
 
   if (ownerSeedCatalogBtn) {
@@ -1783,6 +1917,22 @@ function initFirebaseStorefront() {
     },
     (error) => {
       console.warn("Firestore live catalog listener fell back to local catalog.", error);
+    }
+  );
+
+  firestoreDb.collection("settings").doc("shopInfo").onSnapshot(
+    (doc) => {
+      if (!doc.exists) return;
+      const normalized = normalizeShopHours(doc.data());
+      try {
+        localStorage.setItem(SHOP_HOURS_CACHE_KEY, JSON.stringify(normalized));
+      } catch (error) {
+        console.warn("Could not cache shop hours.", error);
+      }
+      applyShopHoursUpdate(normalized);
+    },
+    (error) => {
+      console.warn("Firestore shop timing listener fell back to local hours.", error);
     }
   );
 

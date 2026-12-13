@@ -21,6 +21,7 @@
     <span class="owner-mode-badge">● Owner Mode (Live Storefront Editing)</span>
     <div class="owner-toolbar-actions">
       <button type="button" id="owner-add-product-btn" class="owner-toolbar-btn owner-toolbar-btn--primary">+ Add Product Permanently</button>
+      <button type="button" id="owner-edit-hours-btn" class="owner-toolbar-btn">🕒 Edit Shop Time</button>
       <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">Upload Initial Catalog</button>
       <button type="button" id="owner-logout-btn" class="owner-toolbar-btn owner-toolbar-btn--danger">Logout</button>
     </div>
@@ -86,6 +87,10 @@
         <div>
           <p class="eyebrow"><span></span> चवदार निवड</p>
           <h2>आमचा <em>मेनू</em></h2>
+          <div class="menu-hours-pill" id="menu-shop-hours-pill">
+            <span aria-hidden="true">🕒</span>
+            <span id="menu-shop-hours-text">Shop Timing: 10:00 AM – 8:30 PM (Monday Closed / सोमवार बंद)</span>
+          </div>
         </div>
       </div>
 
@@ -426,6 +431,10 @@
       <img src="assets/sawai-logo.png" alt="Gold coin emblem for Sawai Masale on a dark background, featuring the Marathi text सवाई मसाले and - परंपरा ७५ वर्षांची -" width="42" height="42">
       <span><strong>सवाई मसाले</strong><small>चव उभ्या महाराष्ट्राची</small></span>
     </a>
+    <div class="shop-hours-display" id="shop-hours-display">
+      <span class="shop-hours-icon" aria-hidden="true">🕒</span>
+      <span id="shop-hours-text">Shop Timing: 10:00 AM – 8:30 PM (Monday Closed / सोमवार बंद)</span>
+    </div>
     <div class="footer-contact-row">
       <a href="tel:+918799914640" class="footer-phone-link" data-shop-phone aria-label="Call Sawai Masale Tulshibaug">☎️ +91 87999 14640</a>
       <button type="button" id="save-contact-btn" class="footer-save-contact-btn" aria-label="Save Sawai Masale Tulshibaug to Contacts">
@@ -523,6 +532,39 @@
       <div class="dialog-actions">
         <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-product-form-modal">Cancel</button>
         <button class="button button-gold" id="owner-product-submit" type="submit">Save Product</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="shop-dialog owner-modal" id="owner-hours-modal" aria-labelledby="owner-hours-title" aria-modal="true">
+    <div class="dialog-header owner-modal-header">
+      <div>
+        <p class="eyebrow owner-eyebrow"><span></span> Live Storefront</p>
+        <h2 id="owner-hours-title">Edit <em>Shop Timing</em></h2>
+      </div>
+      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-hours-modal" aria-label="Close shop timing editor">×</button>
+    </div>
+    <form class="customer-form owner-form" id="owner-hours-form">
+      <div class="owner-form-grid">
+        <div>
+          <label for="owner-open-time-input">Opening Time <span>*</span></label>
+          <input id="owner-open-time-input" name="openTime" type="time" value="10:00" required>
+        </div>
+        <div>
+          <label for="owner-close-time-input">Closing Time <span>*</span></label>
+          <input id="owner-close-time-input" name="closeTime" type="time" value="20:30" required>
+        </div>
+      </div>
+      <label for="owner-shop-note-input">Weekly Off / Custom Note</label>
+      <input id="owner-shop-note-input" name="note" type="text" placeholder="Monday Closed / सोमवार बंद" maxlength="120">
+      <label class="owner-checkbox-field" for="owner-shop-closed-today">
+        <input id="owner-shop-closed-today" name="closedToday" type="checkbox">
+        <span>Temporarily Closed Today (आज दुकान बंद आहे)</span>
+      </label>
+      <p class="owner-form-error" id="owner-hours-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-hours-modal">Cancel</button>
+        <button class="button button-gold" id="owner-hours-submit" type="submit">Save Shop Timing</button>
       </div>
     </form>
   </dialog>
