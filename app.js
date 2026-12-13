@@ -14,7 +14,7 @@ const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "10:00",
   closeTime: "20:30",
-  note: "Monday Closed / सोमवार बंद",
+  note: "Monday Closed • सोमवार बंद",
   closedToday: false
 });
 
@@ -51,10 +51,9 @@ const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
 const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
 const ownerLogoutBtn = document.querySelector("#owner-logout-btn");
-const shopHoursDisplay = document.querySelector("#shop-hours-display");
+const contactShopHours = document.querySelector("#contact-shop-hours");
+const contactEditHoursBtn = document.querySelector("#contact-edit-hours-btn");
 const shopHoursText = document.querySelector("#shop-hours-text");
-const menuShopHoursPill = document.querySelector("#menu-shop-hours-pill");
-const menuShopHoursText = document.querySelector("#menu-shop-hours-text");
 const ownerHoursModal = document.querySelector("#owner-hours-modal");
 const ownerHoursForm = document.querySelector("#owner-hours-form");
 const ownerOpenTimeInput = document.querySelector("#owner-open-time-input");
@@ -1571,16 +1570,23 @@ function formatShopHoursDisplay(info) {
   if (info.closedToday) {
     return `⚠️ Today Closed / आज दुकान बंद आहे · Regular: ${rangeText}${noteSuffix}`;
   }
-  return `Shop Timing: ${rangeText}${noteSuffix}`;
+  return `${rangeText}${noteSuffix}`;
 }
 
 function applyShopHoursUpdate(info) {
   currentShopHours = normalizeShopHours(info);
   const displayText = formatShopHoursDisplay(currentShopHours);
-  if (shopHoursText) shopHoursText.textContent = displayText;
-  if (shopHoursDisplay) shopHoursDisplay.classList.toggle("is-closed-today", currentShopHours.closedToday);
-  if (menuShopHoursText) menuShopHoursText.textContent = displayText;
-  if (menuShopHoursPill) menuShopHoursPill.classList.toggle("is-closed-today", currentShopHours.closedToday);
+  const targets = document.querySelectorAll(".shop-hours-live-text");
+  if (targets.length > 0) {
+    targets.forEach((node) => {
+      node.textContent = displayText;
+    });
+  } else if (shopHoursText) {
+    shopHoursText.textContent = displayText;
+  }
+  if (contactShopHours) {
+    contactShopHours.classList.toggle("is-closed-today", currentShopHours.closedToday);
+  }
 }
 
 function openOwnerHoursModal() {
@@ -1645,6 +1651,10 @@ function initFirebaseStorefront() {
 
   if (ownerEditHoursBtn) {
     ownerEditHoursBtn.addEventListener("click", openOwnerHoursModal);
+  }
+
+  if (contactEditHoursBtn) {
+    contactEditHoursBtn.addEventListener("click", openOwnerHoursModal);
   }
 
   if (ownerHoursForm) {
@@ -1940,6 +1950,7 @@ function initFirebaseStorefront() {
     isOwnerMode = Boolean(user);
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
+    if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
     if (ownerLoginTrigger) {
       ownerLoginTrigger.textContent = isOwnerMode ? "Owner Mode Active" : "Owner Login";
     }
