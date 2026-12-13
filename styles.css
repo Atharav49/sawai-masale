@@ -1016,6 +1016,20 @@ body.is-owner-mode .site-header {
   background: var(--red);
   border-color: var(--red);
 }
+.owner-add-size-btn {
+  border: 1px solid #d49b2a;
+  background: #fff8e9;
+  color: #5c3a14;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.owner-add-size-btn:hover,
+.owner-add-size-btn:focus-visible {
+  border-color: #b78016;
+  background: #fdf0d1;
+}
 
 .owner-modal,
 .owner-product-modal {
@@ -1065,6 +1079,78 @@ body.is-owner-mode .site-header {
 .owner-form-grid > div {
   display: grid;
   gap: 5px;
+}
+.owner-sizes-section {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid rgba(243, 201, 105, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 248, 235, 0.04);
+}
+.owner-sizes-header {
+  display: grid;
+  gap: 2px;
+}
+.owner-sizes-header label {
+  margin: 0;
+}
+.owner-sizes-header small {
+  color: rgba(242, 228, 202, 0.72);
+  font-size: 11px;
+}
+.owner-sizes-list {
+  display: grid;
+  gap: 8px;
+}
+.owner-size-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.owner-size-remove-btn {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(224, 90, 79, 0.45);
+  border-radius: 6px;
+  color: #ffd7d4;
+  background: rgba(169, 44, 36, 0.25);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+.owner-size-remove-btn:hover:not(:disabled),
+.owner-size-remove-btn:focus-visible:not(:disabled) {
+  border-color: #e05a4f;
+  background: var(--red);
+}
+.owner-size-remove-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.owner-add-size-row-btn {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px dashed rgba(243, 201, 105, 0.65);
+  border-radius: 7px;
+  color: #f3c969;
+  background: rgba(243, 201, 105, 0.08);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.owner-add-size-row-btn:hover,
+.owner-add-size-row-btn:focus-visible {
+  border-style: solid;
+  border-color: #f3c969;
+  background: rgba(243, 201, 105, 0.18);
 }
 .owner-checkbox-field {
   display: flex !important;

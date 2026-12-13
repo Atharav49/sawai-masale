@@ -54,9 +54,9 @@ const ownerProductForm = document.querySelector("#owner-product-form");
 const ownerProdName = document.querySelector("#owner-prod-name");
 const ownerProdEnglish = document.querySelector("#owner-prod-english");
 const ownerProdCategory = document.querySelector("#owner-prod-category");
-const ownerProdPack = document.querySelector("#owner-prod-pack");
-const ownerProdPrice = document.querySelector("#owner-prod-price");
 const ownerProdImage = document.querySelector("#owner-prod-image");
+const ownerSizesList = document.querySelector("#owner-sizes-list");
+const ownerAddSizeRowBtn = document.querySelector("#owner-add-size-row-btn");
 const ownerProdAvailable = document.querySelector("#owner-prod-available");
 const ownerProductError = document.querySelector("#owner-product-error");
 const cartStorageKey = "sawai-masale-cart-v1";
@@ -444,12 +444,18 @@ function createMenuProductRow(product) {
     editBtn.dataset.ownerAction = "edit";
     editBtn.dataset.baseId = product.baseId;
 
+    const addSizeBtn = makeElement("button", "owner-inline-btn owner-card-btn owner-add-size-btn", "+ Size");
+    addSizeBtn.type = "button";
+    addSizeBtn.dataset.ownerAction = "add-size";
+    addSizeBtn.dataset.baseId = product.baseId;
+    addSizeBtn.dataset.id = (product.variants[0] && product.variants[0].id) || product.baseId;
+
     const deleteBtn = makeElement("button", "owner-inline-btn owner-delete-btn", "🗑️ Remove");
     deleteBtn.type = "button";
     deleteBtn.dataset.ownerAction = "delete";
     deleteBtn.dataset.baseId = product.baseId;
 
-    ownerControls.append(toggleBtn, editBtn, deleteBtn);
+    ownerControls.append(toggleBtn, editBtn, addSizeBtn, deleteBtn);
     row.append(ownerControls);
   }
   row.append(picker);
@@ -925,6 +931,8 @@ menuGrid.addEventListener("click", (event) => {
       toggleOwnerProductAvailability(baseId);
     } else if (ownerAction === "edit") {
       openOwnerProductModal("edit", baseId, selectedVariantId);
+    } else if (ownerAction === "add-size") {
+      openOwnerProductModal("add-size", baseId, selectedVariantId);
     } else if (ownerAction === "delete") {
       deleteOwnerProduct(baseId);
     }
@@ -1272,37 +1280,119 @@ function buildSlug(text, fallbackPrefix) {
   return ascii || `${fallbackPrefix}-${Date.now()}`;
 }
 
-function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
-  if (!ownerProductModal || !ownerProductForm) return;
-  setOwnerFormError(ownerProductError, "");
+function syncOwnerSizeRemoveButtons() {
+  if (!ownerSizesList) return;
+  const rows = ownerSizesList.querySelectorAll(".owner-size-row");
+  const disableRemove = rows.length <= 1;
+  rows.forEach((row) => {
+    const removeBtn = row.querySelector(".owner-size-remove-btn");
+    if (removeBtn) removeBtn.disabled = disableRemove;
+  });
+}
 
-  if (mode === "edit" && baseId) {
+function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder = null } = {}, { focus = false } = {}) {
+  if (!ownerSizesList) return null;
+
+  const row = makeElement("div", "owner-size-row");
+  if (variantId) row.dataset.variantId = variantId;
+  if (Number.isFinite(sortOrder)) row.dataset.sortOrder = String(sortOrder);
+
+  const unitInput = makeElement("input", "owner-size-unit-input");
+  unitInput.type = "text";
+  unitInput.placeholder = "Size (e.g. 200gm, 1Kg)";
+  unitInput.maxLength = 60;
+  unitInput.required = true;
+  unitInput.value = unit || "";
+  unitInput.setAttribute("aria-label", "Packet size");
+
+  const priceInput = makeElement("input", "owner-size-price-input");
+  priceInput.type = "number";
+  priceInput.min = "0";
+  priceInput.step = "1";
+  priceInput.placeholder = "Price ₹ (Optional)";
+  priceInput.value = price !== null && price !== undefined ? String(price) : "";
+  priceInput.setAttribute("aria-label", "Packet price in rupees");
+
+  const removeBtn = makeElement("button", "owner-size-remove-btn", "✕");
+  removeBtn.type = "button";
+  removeBtn.setAttribute("aria-label", "Remove packet size");
+
+  row.append(unitInput, priceInput, removeBtn);
+  ownerSizesList.append(row);
+  syncOwnerSizeRemoveButtons();
+
+  if (focus) {
+    unitInput.focus();
+  }
+  return unitInput;
+}
+
+function buildUniqueVariantId(baseId, unit, takenIds) {
+  const unitSlug = buildSlug(unit, "pack");
+  let candidate = `${baseId}-${unitSlug}`;
+  if (!takenIds.has(candidate)) {
+    takenIds.add(candidate);
+    return candidate;
+  }
+  let suffix = 2;
+  while (takenIds.has(`${candidate}-${suffix}`)) {
+    suffix += 1;
+  }
+  candidate = `${candidate}-${suffix}`;
+  takenIds.add(candidate);
+  return candidate;
+}
+
+function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
+  if (!ownerProductModal || !ownerProductForm || !ownerSizesList) return;
+  setOwnerFormError(ownerProductError, "");
+  ownerSizesList.replaceChildren();
+
+  let focusInput = null;
+  if ((mode === "edit" || mode === "add-size") && baseId) {
     const matchingVariants = products.filter((item) => item.baseId === baseId);
     const primary = (selectedVariantId && productById.get(selectedVariantId)) || matchingVariants[0];
     if (!primary) return;
 
-    editingProductState = { mode: "edit", baseId, variantId: primary.id };
+    editingProductState = { mode: "edit", baseId };
     if (ownerProductModalTitle) {
-      ownerProductModalTitle.innerHTML = "Edit <em>Product</em>";
+      ownerProductModalTitle.innerHTML = mode === "add-size"
+        ? "Add <em>Packet Size</em>"
+        : "Edit <em>Product</em>";
     }
     ownerProdName.value = primary.name || "";
     ownerProdEnglish.value = primary.englishName || "";
     ownerProdCategory.value = primary.category || "basic";
-    ownerProdPack.value = primary.unit || "";
-    ownerProdPrice.value = primary.price !== null && primary.price !== undefined ? String(primary.price) : "";
     ownerProdImage.value = primary.image || "";
     ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
+
+    matchingVariants.forEach((variant) => {
+      appendOwnerSizeRow({
+        variantId: variant.id,
+        unit: variant.unit,
+        price: variant.price,
+        sortOrder: variant.sortOrder
+      });
+    });
+
+    if (mode === "add-size") {
+      focusInput = appendOwnerSizeRow();
+    }
   } else {
-    editingProductState = { mode: "add", baseId: null, variantId: null };
+    editingProductState = { mode: "add", baseId: null };
     if (ownerProductModalTitle) {
       ownerProductModalTitle.innerHTML = "Add <em>Product</em>";
     }
     ownerProductForm.reset();
     ownerProdCategory.value = "basic";
     ownerProdAvailable.checked = true;
+    focusInput = appendOwnerSizeRow();
   }
 
   ownerProductModal.showModal();
+  if (focusInput) {
+    focusInput.focus();
+  }
 }
 
 async function toggleOwnerProductAvailability(baseId) {
@@ -1430,6 +1520,23 @@ function initFirebaseStorefront() {
     ownerSeedCatalogBtn.addEventListener("click", seedInitialCatalogToFirestore);
   }
 
+  if (ownerAddSizeRowBtn) {
+    ownerAddSizeRowBtn.addEventListener("click", () => {
+      appendOwnerSizeRow({}, { focus: true });
+    });
+  }
+
+  if (ownerSizesList) {
+    ownerSizesList.addEventListener("click", (event) => {
+      const removeBtn = event.target.closest(".owner-size-remove-btn");
+      if (!removeBtn) return;
+      if (ownerSizesList.querySelectorAll(".owner-size-row").length <= 1) return;
+      const row = removeBtn.closest(".owner-size-row");
+      if (row) row.remove();
+      syncOwnerSizeRemoveButtons();
+    });
+  }
+
   if (ownerProductForm) {
     ownerProductForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1443,69 +1550,121 @@ function initFirebaseStorefront() {
       const name = ownerProdName.value.trim();
       const englishName = ownerProdEnglish.value.trim();
       const category = ownerProdCategory.value;
-      const packSize = ownerProdPack.value.trim();
-      const rawPrice = ownerProdPrice.value.trim();
-      const price = rawPrice === "" ? null : Number(rawPrice);
       const image = ownerProdImage.value.trim() || "assets/product-placeholder.svg";
       const available = ownerProdAvailable.checked;
       const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
 
-      if (!name || !packSize) {
-        setOwnerFormError(ownerProductError, "Marathi Name and Pack Size are required.");
+      const sizeRows = ownerSizesList
+        ? [...ownerSizesList.querySelectorAll(".owner-size-row")].map((row) => {
+          const unit = row.querySelector(".owner-size-unit-input").value.trim();
+          const rawPrice = row.querySelector(".owner-size-price-input").value.trim();
+          const price = rawPrice === "" ? null : Number(rawPrice);
+          return {
+            variantId: row.dataset.variantId || "",
+            unit,
+            price
+          };
+        })
+        : [];
+
+      if (!name || sizeRows.length === 0 || sizeRows.some((row) => !row.unit)) {
+        setOwnerFormError(ownerProductError, "Marathi Name and at least one Packet Size are required.");
         return;
       }
 
+      if (sizeRows.some((row) => row.price !== null && (!Number.isFinite(row.price) || row.price < 0))) {
+        setOwnerFormError(ownerProductError, "Price must be a valid non-negative number.");
+        return;
+      }
+
+      const seenUnits = new Set();
+      for (const row of sizeRows) {
+        const normalizedUnit = row.unit.toLowerCase();
+        if (seenUnits.has(normalizedUnit)) {
+          setOwnerFormError(
+            ownerProductError,
+            `Duplicate packet size "${row.unit}". Each packet size must be unique.`
+          );
+          return;
+        }
+        seenUnits.add(normalizedUnit);
+      }
+
       try {
+        const batch = firestoreDb.batch();
+        const collectionRef = firestoreDb.collection("products");
+
         if (editingProductState && editingProductState.mode === "edit") {
-          const { baseId, variantId } = editingProductState;
+          const { baseId } = editingProductState;
           const menuSection = typeof window.getMenuSectionId === "function"
             ? window.getMenuSectionId(baseId, category)
             : "other";
           const matching = products.filter((item) => item.baseId === baseId);
-          const batch = firestoreDb.batch();
+          const keptIds = new Set(sizeRows.map((row) => row.variantId).filter(Boolean));
+          const takenIds = new Set(products.map((item) => item.id));
+          const numericSorts = matching.map((item) => item.sortOrder).filter(Number.isFinite);
+          const baseSortOrder = numericSorts.length > 0 ? Math.min(...numericSorts) : Date.now();
 
           matching.forEach((item) => {
+            if (!keptIds.has(item.id)) {
+              batch.delete(collectionRef.doc(item.id));
+            }
+          });
+
+          sizeRows.forEach((row, index) => {
+            const sortOrder = baseSortOrder + index * 0.001;
             const payload = {
+              baseId,
               name,
               englishName,
               category,
               menuSection,
               image,
               available,
-              description: descriptions[category] || item.description || ""
+              unit: row.unit,
+              price: row.price,
+              sortOrder,
+              description: descriptions[category] || (matching[0] && matching[0].description) || ""
             };
-            if (item.id === variantId) {
-              payload.unit = packSize;
-              payload.price = price;
-            }
-            batch.set(firestoreDb.collection("products").doc(item.id), payload, { merge: true });
-          });
 
-          await batch.commit();
+            if (row.variantId) {
+              batch.set(collectionRef.doc(row.variantId), payload, { merge: true });
+            } else {
+              const newId = buildUniqueVariantId(baseId, row.unit, takenIds);
+              batch.set(collectionRef.doc(newId), { id: newId, ...payload });
+            }
+          });
         } else {
-          const baseId = buildSlug(englishName || name, "product");
-          const unitSlug = buildSlug(packSize, "pack");
-          const id = `${baseId}-${unitSlug}-${Date.now().toString(36)}`;
+          let baseId = buildSlug(englishName || name, "product");
+          if (products.some((item) => item.baseId === baseId)) {
+            baseId = `${baseId}-${Date.now().toString(36)}`;
+          }
           const menuSection = typeof window.getMenuSectionId === "function"
             ? window.getMenuSectionId(baseId, category)
             : "other";
+          const takenIds = new Set(products.map((item) => item.id));
+          const baseSortOrder = Date.now();
 
-          await firestoreDb.collection("products").doc(id).set({
-            id,
-            baseId,
-            name,
-            englishName,
-            category,
-            menuSection,
-            image,
-            description: descriptions[category] || "सवाई मेनूमधील उत्पादन.",
-            price,
-            unit: packSize,
-            available,
-            sortOrder: Date.now()
+          sizeRows.forEach((row, index) => {
+            const newId = buildUniqueVariantId(baseId, row.unit, takenIds);
+            batch.set(collectionRef.doc(newId), {
+              id: newId,
+              baseId,
+              name,
+              englishName,
+              category,
+              menuSection,
+              image,
+              description: descriptions[category] || "सवाई मेनूमधील उत्पादन.",
+              price: row.price,
+              unit: row.unit,
+              available,
+              sortOrder: baseSortOrder + index * 0.001
+            });
           });
         }
 
+        await batch.commit();
         ownerProductModal.close();
       } catch (error) {
         console.error("Failed to save product.", error);

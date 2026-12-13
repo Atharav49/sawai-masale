@@ -497,19 +497,17 @@
           </select>
         </div>
         <div>
-          <label for="owner-prod-pack">Pack Size <span>*</span></label>
-          <input id="owner-prod-pack" name="packSize" type="text" placeholder="e.g. 200gm" required maxlength="60">
-        </div>
-      </div>
-      <div class="owner-form-grid">
-        <div>
-          <label for="owner-prod-price">Price (₹ Optional)</label>
-          <input id="owner-prod-price" name="price" type="number" min="0" step="1" placeholder="e.g. 129">
-        </div>
-        <div>
           <label for="owner-prod-image">Image Path / URL</label>
           <input id="owner-prod-image" name="image" type="text" placeholder="assets/products/example.jpg" maxlength="300">
         </div>
+      </div>
+      <div class="owner-sizes-section">
+        <div class="owner-sizes-header">
+          <label>Packet Sizes <span>*</span></label>
+          <small>Add pack sizes &amp; optional prices (e.g. 200gm, 500gm, 1Kg)</small>
+        </div>
+        <div class="owner-sizes-list" id="owner-sizes-list"></div>
+        <button type="button" class="owner-add-size-row-btn" id="owner-add-size-row-btn">+ Add Another Packet Size</button>
       </div>
       <label class="owner-checkbox-field" for="owner-prod-available">
         <input id="owner-prod-available" name="available" type="checkbox" checked>
