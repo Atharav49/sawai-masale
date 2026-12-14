@@ -2214,6 +2214,21 @@ function initFirebaseStorefront() {
     ownerEditHoursBtn.addEventListener("click", openOwnerHoursModal);
   }
 
+  document.querySelectorAll(".hours-clock-btn[data-time-target]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.timeTarget);
+      if (!target) return;
+      target.focus();
+      if (typeof target.showPicker === "function") {
+        try {
+          target.showPicker();
+        } catch (error) {
+          // Fallback to native focus
+        }
+      }
+    });
+  });
+
   if (contactEditHoursBtn) {
     contactEditHoursBtn.addEventListener("click", openOwnerHoursModal);
   }

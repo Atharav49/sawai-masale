@@ -729,35 +729,57 @@
     </form>
   </dialog>
 
-  <dialog class="shop-dialog owner-modal" id="owner-hours-modal" aria-labelledby="owner-hours-title" aria-modal="true">
-    <div class="dialog-header owner-modal-header">
-      <div>
-        <p class="eyebrow owner-eyebrow"><span></span> Live Storefront</p>
-        <h2 id="owner-hours-title">Edit <em>Shop Timing</em></h2>
-      </div>
-      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-hours-modal" aria-label="Close shop timing editor">×</button>
+  <dialog class="shop-dialog hours-modal-card" id="owner-hours-modal" aria-labelledby="owner-hours-title" aria-modal="true">
+    <div class="hours-modal-top">
+      <h2 class="hours-title" id="owner-hours-title">Edit <span class="hours-title-accent">Shop Timing</span></h2>
+      <button class="dialog-close hours-close-btn" type="button" data-close-dialog="owner-hours-modal" aria-label="Close shop timing editor">✕</button>
     </div>
-    <form class="customer-form owner-form" id="owner-hours-form">
-      <div class="owner-form-grid">
-        <div>
+    <div class="hours-divider"></div>
+
+    <form class="customer-form hours-form" id="owner-hours-form">
+      <div class="hours-time-grid">
+        <div class="hours-field">
           <label for="owner-open-time-input">Opening Time <span>*</span></label>
-          <input id="owner-open-time-input" name="openTime" type="time" value="09:00" required>
+          <div class="hours-time-box">
+            <span class="hours-time-glyph" aria-hidden="true">☀️</span>
+            <input id="owner-open-time-input" name="openTime" type="time" value="09:00" required>
+            <button class="hours-clock-btn" type="button" data-time-target="owner-open-time-input" aria-label="Pick opening time" tabindex="-1">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </button>
+          </div>
         </div>
-        <div>
+
+        <div class="hours-field">
           <label for="owner-close-time-input">Closing Time <span>*</span></label>
-          <input id="owner-close-time-input" name="closeTime" type="time" value="21:00" required>
+          <div class="hours-time-box">
+            <span class="hours-time-glyph" aria-hidden="true">🌙</span>
+            <input id="owner-close-time-input" name="closeTime" type="time" value="21:00" required>
+            <button class="hours-clock-btn" type="button" data-time-target="owner-close-time-input" aria-label="Pick closing time" tabindex="-1">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </button>
+          </div>
         </div>
       </div>
-      <label for="owner-shop-note-input">Weekly Off / Custom Note</label>
-      <input id="owner-shop-note-input" name="note" type="text" value="Open All 7 Days • सातही दिवस सुरू" placeholder="Open All 7 Days • सातही दिवस सुरू" maxlength="120">
-      <label class="owner-checkbox-field" for="owner-shop-closed-today">
+
+      <div class="hours-field">
+        <label class="hours-note-label" for="owner-shop-note-input">
+          <span aria-hidden="true">📅</span>
+          <span>Weekly Off / Custom Note</span>
+        </label>
+        <input class="hours-note-input" id="owner-shop-note-input" name="note" type="text" value="Open All 7 Days • सातही दिवस सुरू" placeholder="Open All 7 Days • सातही दिवस सुरू" maxlength="120">
+      </div>
+
+      <label class="hours-closed-banner" for="owner-shop-closed-today">
         <input id="owner-shop-closed-today" name="closedToday" type="checkbox">
+        <span aria-hidden="true">🏪</span>
         <span>Temporarily Closed Today (आज दुकान बंद आहे)</span>
       </label>
-      <p class="owner-form-error" id="owner-hours-error" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-hours-modal">Cancel</button>
-        <button class="button button-gold" id="owner-hours-submit" type="submit">Save Shop Timing</button>
+
+      <p class="hours-form-error" id="owner-hours-error" role="alert" hidden></p>
+
+      <div class="hours-actions">
+        <button class="hours-btn hours-btn-cancel" type="button" data-close-dialog="owner-hours-modal">Cancel</button>
+        <button class="hours-btn hours-btn-save" id="owner-hours-submit" type="submit">✓ Save Shop Timing</button>
       </div>
     </form>
   </dialog>
