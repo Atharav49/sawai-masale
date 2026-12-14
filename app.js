@@ -423,12 +423,6 @@ function createMenuProductRow(product) {
   if (product.englishName) {
     titleGroup.append(makeElement("small", "menu-product-en", product.englishName));
   }
-  const initialVariant = pickerVariants[0] || null;
-  const initialPriceLabel = initialVariant ? formatPriceLabel(initialVariant.price) : "";
-  const livePriceBadge = makeElement("span", "product-live-price", initialPriceLabel);
-  livePriceBadge.dataset.productId = initialVariant ? initialVariant.id : product.baseId;
-  livePriceBadge.hidden = !initialPriceLabel;
-  titleGroup.append(livePriceBadge);
   if (isUnavailable) {
     titleGroup.append(makeElement("span", "menu-unavailable-badge", "Not Available • सध्या उपलब्ध नाही"));
   }
@@ -622,17 +616,6 @@ function syncMenuQuantities() {
     row.querySelector("button[data-open-picker]").textContent =
       !isUnavailable && totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart";
   });
-}
-
-function updateRowLivePrice(row, productId) {
-  if (!row) return;
-  const priceBadge = row.querySelector(".product-live-price");
-  if (!priceBadge) return;
-  const variant = productById.get(productId);
-  const label = variant ? formatPriceLabel(variant.price) : "";
-  priceBadge.dataset.productId = productId || "";
-  priceBadge.textContent = label;
-  priceBadge.hidden = !label;
 }
 
 function setCartQuantity(productId, quantity) {
@@ -1076,7 +1059,6 @@ menuGrid.addEventListener("change", (event) => {
   const quantity = getCartQuantity(sizeSelect.value);
   row.querySelector(".menu-picker-count").textContent = String(quantity);
   row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
-  updateRowLivePrice(row, sizeSelect.value);
 });
 
 function openCartDialog() {
