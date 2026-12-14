@@ -414,8 +414,34 @@ function makeElement(tagName, className, text) {
   return element;
 }
 
+function createCartButtonIconSvg() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("d", "M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6");
+  const c1 = document.createElementNS(svgNS, "circle");
+  c1.setAttribute("cx", "10");
+  c1.setAttribute("cy", "20");
+  c1.setAttribute("r", "1.3");
+  const c2 = document.createElementNS(svgNS, "circle");
+  c2.setAttribute("cx", "18");
+  c2.setAttribute("cy", "20");
+  c2.setAttribute("r", "1.3");
+  svg.append(path, c1, c2);
+  return svg;
+}
+
 function createMenuProductRow(product) {
-  const row = makeElement("li", "menu-product-row");
+  const row = makeElement("li", "menu-product-row product-card");
   row.dataset.baseId = product.baseId;
 
   const summary = makeElement("div", "menu-product-summary");
@@ -450,12 +476,16 @@ function createMenuProductRow(product) {
   if (isUnavailable) {
     titleGroup.append(makeElement("span", "menu-unavailable-badge", "Not Available • सध्या उपलब्ध नाही"));
   }
-  const openButton = makeElement("button", "menu-open-picker", "Add to Cart");
+  const openButton = makeElement("button", `menu-open-picker${isUnavailable ? " is-out-of-stock" : ""}`);
   openButton.type = "button";
   openButton.disabled = isUnavailable;
   openButton.dataset.openPicker = product.baseId;
   openButton.setAttribute("aria-expanded", "false");
   openButton.setAttribute("aria-controls", `menu-picker-${product.baseId}`);
+  if (!isUnavailable) {
+    openButton.append(createCartButtonIconSvg());
+  }
+  openButton.append(makeElement("span", "menu-open-picker-label", isUnavailable ? "Out of Stock" : "Add to Cart"));
   summary.append(thumbButton, titleGroup, openButton);
 
   const picker = makeElement("div", "menu-product-picker");
@@ -637,8 +667,16 @@ function syncMenuQuantities() {
     row.querySelector(".menu-picker-count").textContent = String(quantity);
     row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
     row.classList.toggle("is-selected", !isUnavailable && totalSelected > 0);
-    row.querySelector("button[data-open-picker]").textContent =
-      !isUnavailable && totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart";
+    const openBtn = row.querySelector("button[data-open-picker]");
+    const openBtnLabel = openBtn ? openBtn.querySelector(".menu-open-picker-label") : null;
+    const labelText = isUnavailable
+      ? "Out of Stock"
+      : (totalSelected > 0 ? `Added (${totalSelected})` : "Add to Cart");
+    if (openBtnLabel) {
+      openBtnLabel.textContent = labelText;
+    } else if (openBtn) {
+      openBtn.textContent = labelText;
+    }
   });
 }
 
