@@ -801,11 +801,11 @@ function buildWhatsAppMessage(details) {
     ].join("\n");
   }).join("\n\n");
   const lines = [
-    "\uD83D\uDCE6 *NEW CUSTOMER ORDER*",
+    " *NEW CUSTOMER ORDER*",
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "\uD83D\uDC64 *CUSTOMER INFORMATION*",
+    " *CUSTOMER INFORMATION*",
     "",
     `Customer Name: ${details.name}`,
     `Mobile Number: ${details.mobile}`,
@@ -813,13 +813,13 @@ function buildWhatsAppMessage(details) {
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "\uD83D\uDED2 *ORDER DETAILS*",
+    " *ORDER DETAILS*",
     "",
     orderItems,
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "\uD83E\uDDFE *ORDER SUMMARY*",
+    " *ORDER SUMMARY*",
     "",
     `Total Different Products: ${totalProducts}`,
     `Total Packets: ${totalPackets}`,
@@ -829,7 +829,7 @@ function buildWhatsAppMessage(details) {
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "\uD83D\uDE4F *Thank you for your order!*"
+    " *Thank you for your order!*"
   ];
   return lines.join("\n");
 }
@@ -2034,12 +2034,32 @@ async function loadOwnerStoreReport(rangeDays = currentReportRange) {
       } else {
         recentOrders.forEach((order) => {
           const card = makeElement("div", "report-order-row");
+          const leftGroup = makeElement("div", "report-order-left");
+          const waBadge = makeElement("span", "report-order-wa-icon");
+          waBadge.setAttribute("aria-hidden", "true");
+          const svgNS = "http://www.w3.org/2000/svg";
+          const waSvg = document.createElementNS(svgNS, "svg");
+          waSvg.setAttribute("width", "14");
+          waSvg.setAttribute("height", "14");
+          waSvg.setAttribute("viewBox", "0 0 24 24");
+          waSvg.setAttribute("fill", "none");
+          waSvg.setAttribute("stroke", "currentColor");
+          waSvg.setAttribute("stroke-width", "2.1");
+          waSvg.setAttribute("stroke-linecap", "round");
+          waSvg.setAttribute("stroke-linejoin", "round");
+          const waPath = document.createElementNS(svgNS, "path");
+          waPath.setAttribute("d", "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z");
+          waSvg.append(waPath);
+          waBadge.append(waSvg);
+
           const info = makeElement("div", "report-order-info");
           info.append(makeElement("strong", "", `${order.customerName || "Customer"} · ${order.date || ""}`));
           const itemLabel = `${order.itemCount || 0} ${order.itemCount === 1 ? "packet" : "packets"}`;
           info.append(makeElement("small", "", order.summary ? `${itemLabel} — ${order.summary}` : itemLabel));
+          leftGroup.append(waBadge, info);
+
           const totalText = Number(order.totalAmount) > 0 ? `₹${order.totalAmount}` : itemLabel;
-          card.append(info, makeElement("span", "report-order-total", totalText));
+          card.append(leftGroup, makeElement("span", "report-order-total", totalText));
           reportOrdersList.append(card);
         });
       }
