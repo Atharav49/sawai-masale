@@ -801,11 +801,11 @@ function buildWhatsAppMessage(details) {
     ].join("\n");
   }).join("\n\n");
   const lines = [
-    "🛒 *NEW CUSTOMER ORDER*",
+    "\uD83D\uDCE6 *NEW CUSTOMER ORDER*",
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "👤 *CUSTOMER INFORMATION*",
+    "\uD83D\uDC64 *CUSTOMER INFORMATION*",
     "",
     `Customer Name: ${details.name}`,
     `Mobile Number: ${details.mobile}`,
@@ -813,13 +813,13 @@ function buildWhatsAppMessage(details) {
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "📦 *ORDER DETAILS*",
+    "\uD83D\uDED2 *ORDER DETAILS*",
     "",
     orderItems,
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "📊 *ORDER SUMMARY*",
+    "\uD83E\uDDFE *ORDER SUMMARY*",
     "",
     `Total Different Products: ${totalProducts}`,
     `Total Packets: ${totalPackets}`,
@@ -829,7 +829,7 @@ function buildWhatsAppMessage(details) {
     "",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "🙏 *Thank you for your order!*"
+    "\uD83D\uDE4F *Thank you for your order!*"
   ];
   return lines.join("\n");
 }
