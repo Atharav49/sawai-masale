@@ -568,22 +568,59 @@
     </form>
   </dialog>
 
-  <dialog class="shop-dialog review-dialog" id="order-review-dialog" aria-labelledby="review-title">
-    <div class="dialog-header">
-      <div>
-        <p class="eyebrow"><span></span> Review before sending</p>
-        <h2 id="review-title">Order <em>Summary</em></h2>
+  <dialog class="shop-dialog summary-modal-card" id="order-review-dialog" aria-labelledby="review-title">
+    <div class="summary-modal-top">
+      <div class="summary-badge-wrap">
+        <span class="summary-badge">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+          <span>Review before sending</span>
+        </span>
+        <span class="summary-badge-line" aria-hidden="true"></span>
       </div>
-      <button class="dialog-close" type="button" data-close-dialog="order-review-dialog" aria-label="Close order summary">×</button>
+      <button class="dialog-close summary-close-btn" type="button" data-close-dialog="order-review-dialog" aria-label="Close order summary">✕</button>
     </div>
+
+    <div class="summary-heading-row">
+      <h2 class="summary-title" id="review-title">Order <span class="summary-title-accent">Summary</span></h2>
+      <div class="summary-bag-illustration" aria-hidden="true">
+        <svg viewBox="0 0 64 52" width="54" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M51 7 L52.6 10.6 L56.2 12.2 L52.6 13.8 L51 17.4 L49.4 13.8 L45.8 12.2 L49.4 10.6 Z" fill="#f3c14b"/>
+          <path d="M42 4 L42.9 6.2 L45.1 7.1 L42.9 8 L42 10.2 L41.1 8 L38.9 7.1 L41.1 6.2 Z" fill="#f6d57a"/>
+          <!-- Kraft shopping bag -->
+          <path d="M18 18 C18 11, 29 11, 29 18" stroke="#c07b36" stroke-width="2.4" stroke-linecap="round"/>
+          <rect x="11" y="18" width="24" height="26" rx="4" fill="#df9b52" stroke="#a66424" stroke-width="1.5"/>
+          <path d="M35 20 L40 22 V42 L35 44 Z" fill="#c78038"/>
+          <!-- Receipt slip -->
+          <path d="M27 28 H47 C48.2 28, 49 29, 49 30.2 V46 L46 44.5 L43 46 L40 44.5 L37 46 L34 44.5 L31 46 L27 44 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+          <path d="M32 33 H44 M32 37 H43 M32 41 H39" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="summary-divider"></div>
+
     <div class="review-customer" id="review-customer"></div>
     <div class="review-items" id="review-items"></div>
-    <div class="cart-total-row"><span>Total Packets</span><strong id="review-total">0 packets</strong></div>
-    <p class="order-confirmation-note">Your order is not placed until you press Send in WhatsApp. The shop owner will confirm your order and delivery.</p>
-    <a class="button button-gold whatsapp-order-button" id="whatsapp-order-link" href="#" target="_blank" rel="noopener noreferrer">Place Order via WhatsApp ↗</a>
+
+    <div class="summary-total-bar">
+      <span>Total Packets</span>
+      <strong class="summary-total-value" id="review-total">0 packets</strong>
+    </div>
+
+    <div class="summary-confirmation-notice">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+      <span>Your order is not placed until you press Send in WhatsApp. The shop owner will confirm your order and delivery.</span>
+    </div>
+
+    <a class="summary-whatsapp-btn" id="whatsapp-order-link" href="#" target="_blank" rel="noopener noreferrer">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+      <span>Place Order via WhatsApp ↗</span>
+    </a>
+
     <p class="whatsapp-ready-message" id="whatsapp-ready-message" aria-live="polite" hidden>Your order details are ready in WhatsApp. Please press Send to share your order with the shop owner. The shop owner will contact you to confirm your order and delivery.</p>
-    <div class="dialog-actions">
-      <button class="button button-outline" type="button" data-close-dialog="order-review-dialog">Close Summary</button>
+
+    <div class="summary-footer-actions">
+      <button class="summary-close-pill" type="button" data-close-dialog="order-review-dialog">Close Summary</button>
     </div>
   </dialog>
 

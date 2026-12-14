@@ -834,6 +834,66 @@ function buildWhatsAppMessage(details) {
   return lines.join("\n");
 }
 
+function createSummaryIconSvg(type) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+
+  if (type === "pouch") {
+    svg.setAttribute("width", "18");
+    svg.setAttribute("height", "18");
+    const body = document.createElementNS(svgNS, "path");
+    body.setAttribute("d", "M7 6h10l1.2 13a2 2 0 0 1-2 2H7.8a2 2 0 0 1-2-2L7 6Z");
+    const seal = document.createElementNS(svgNS, "path");
+    seal.setAttribute("d", "M6.5 9.5h11");
+    const emblem = document.createElementNS(svgNS, "circle");
+    emblem.setAttribute("cx", "12");
+    emblem.setAttribute("cy", "14.5");
+    emblem.setAttribute("r", "2.2");
+    emblem.setAttribute("fill", "#a92c24");
+    emblem.setAttribute("stroke", "none");
+    svg.append(body, seal, emblem);
+    return svg;
+  }
+
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  if (type === "user") {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2");
+    const c = document.createElementNS(svgNS, "circle");
+    c.setAttribute("cx", "12");
+    c.setAttribute("cy", "7");
+    c.setAttribute("r", "4");
+    svg.append(p, c);
+  } else if (type === "phone") {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z");
+    svg.append(p);
+  } else if (type === "pin") {
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z");
+    const c = document.createElementNS(svgNS, "circle");
+    c.setAttribute("cx", "12");
+    c.setAttribute("cy", "10");
+    c.setAttribute("r", "3");
+    svg.append(p, c);
+  } else {
+    const p1 = document.createElementNS(svgNS, "path");
+    p1.setAttribute("d", "M12 20h9");
+    const p2 = document.createElementNS(svgNS, "path");
+    p2.setAttribute("d", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z");
+    svg.append(p1, p2);
+  }
+  return svg;
+}
+
 function renderReview(details) {
   const reviewCustomer = document.querySelector("#review-customer");
   const reviewItems = document.querySelector("#review-items");
@@ -841,11 +901,17 @@ function renderReview(details) {
   reviewItems.replaceChildren();
 
   [
-    `Name: ${details.name}`,
-    `Mobile: ${details.mobile}`,
-    `Address: ${details.address}`,
-    ...(details.notes ? [`Additional Notes: ${details.notes}`] : [])
-  ].forEach((line) => reviewCustomer.append(makeElement("p", "", line)));
+    { icon: "user", label: "Name:", value: details.name },
+    { icon: "phone", label: "Mobile:", value: details.mobile },
+    { icon: "pin", label: "Address:", value: details.address },
+    ...(details.notes ? [{ icon: "note", label: "Notes:", value: details.notes }] : [])
+  ].forEach((entry) => {
+    const line = makeElement("p", "review-customer-line");
+    const textWrap = document.createElement("span");
+    textWrap.append(makeElement("strong", "", entry.label), document.createTextNode(` ${entry.value}`));
+    line.append(createSummaryIconSvg(entry.icon), textWrap);
+    reviewCustomer.append(line);
+  });
 
   const validItems = getValidCartItems();
   let estimatedTotal = 0;
@@ -860,7 +926,11 @@ function renderReview(details) {
     }
 
     const row = makeElement("div", "review-item");
-    const description = makeElement("div", "");
+    const leftGroup = makeElement("div", "review-item-left");
+    const iconBadge = makeElement("span", "review-item-icon-badge");
+    iconBadge.append(createSummaryIconSvg("pouch"));
+
+    const description = makeElement("div", "review-item-text");
     description.append(makeElement("strong", "", `${index + 1}. ${product.name}`));
     const metaParts = [
       `Packet Size: ${product.unit}`,
@@ -870,9 +940,11 @@ function renderReview(details) {
       metaParts.push(`₹${unitPrice} / packet`);
     }
     description.append(makeElement("span", "", metaParts.join(" · ")));
-    row.append(description);
+
+    leftGroup.append(iconBadge, description);
+    row.append(leftGroup);
     if (subtotal > 0) {
-      row.append(makeElement("strong", "", `₹${subtotal}`));
+      row.append(makeElement("strong", "review-item-subtotal", `₹${subtotal}`));
     }
     reviewItems.append(row);
   });
