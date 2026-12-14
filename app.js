@@ -1531,6 +1531,29 @@ function syncOwnerSizeRemoveButtons() {
   });
 }
 
+function createWeightScaleIconSvg() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "input-icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const ring = document.createElementNS(svgNS, "circle");
+  ring.setAttribute("cx", "12");
+  ring.setAttribute("cy", "5");
+  ring.setAttribute("r", "2.5");
+  const body = document.createElementNS(svgNS, "path");
+  body.setAttribute("d", "M6.5 8h11l2 12a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2l2-12Z");
+  svg.append(ring, body);
+  return svg;
+}
+
 function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder = null } = {}, { focus = false } = {}) {
   if (!ownerSizesList) return null;
 
@@ -1538,6 +1561,7 @@ function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder
   if (variantId) row.dataset.variantId = variantId;
   if (Number.isFinite(sortOrder)) row.dataset.sortOrder = String(sortOrder);
 
+  const unitWrap = makeElement("div", "input-with-icon");
   const unitInput = makeElement("input", "owner-size-unit-input");
   unitInput.type = "text";
   unitInput.placeholder = "Size (e.g. 200gm, 1Kg)";
@@ -1545,7 +1569,11 @@ function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder
   unitInput.required = true;
   unitInput.value = unit || "";
   unitInput.setAttribute("aria-label", "Packet size");
+  unitWrap.append(createWeightScaleIconSvg(), unitInput);
 
+  const priceWrap = makeElement("div", "input-with-icon");
+  const rupeeIcon = makeElement("span", "input-icon input-icon--rupee", "₹");
+  rupeeIcon.setAttribute("aria-hidden", "true");
   const priceInput = makeElement("input", "owner-size-price-input");
   priceInput.type = "number";
   priceInput.min = "0";
@@ -1553,12 +1581,13 @@ function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder
   priceInput.placeholder = "Price (₹)";
   priceInput.value = price !== null && price !== undefined ? String(price) : "";
   priceInput.setAttribute("aria-label", "Packet price in rupees");
+  priceWrap.append(rupeeIcon, priceInput);
 
   const removeBtn = makeElement("button", "owner-size-remove-btn", "✕");
   removeBtn.type = "button";
   removeBtn.setAttribute("aria-label", "Remove packet size");
 
-  row.append(unitInput, priceInput, removeBtn);
+  row.append(unitWrap, priceWrap, removeBtn);
   ownerSizesList.append(row);
   syncOwnerSizeRemoveButtons();
 
