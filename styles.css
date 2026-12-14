@@ -498,23 +498,16 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
 .contact-executive-actions {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  margin-left: auto;
 }
 .contact-executive-phone {
   color: var(--ink);
   font-weight: 500;
+  white-space: nowrap;
 }
 .contact-executive-phone:hover,
 .contact-executive-phone:focus-visible {
   color: var(--red);
-}
-.contact-executive-wa {
-  color: #397348;
-  font-size: 11px;
-}
-.contact-executive-wa:hover,
-.contact-executive-wa:focus-visible {
-  text-decoration: underline;
 }
 
 .site-footer {

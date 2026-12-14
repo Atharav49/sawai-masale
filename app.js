@@ -336,12 +336,7 @@ function renderShopExecutives() {
     const phoneLink = makeElement("a", "contact-executive-phone", formatPhoneDisplay(exec.phone));
     phoneLink.href = `tel:+${exec.phone}`;
 
-    const waLink = makeElement("a", "contact-executive-wa", "WhatsApp ↗");
-    waLink.href = `https://wa.me/${exec.phone}`;
-    waLink.target = "_blank";
-    waLink.rel = "noopener noreferrer";
-
-    actions.append(phoneLink, waLink);
+    actions.append(phoneLink);
     row.append(info, actions);
     container.append(row);
   });
