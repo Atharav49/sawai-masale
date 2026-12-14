@@ -29,16 +29,19 @@ const emptyMessage = document.querySelector("#empty-message");
 const resultsMessage = document.querySelector("#results-message");
 const menuStatus = document.querySelector("#menu-status");
 const cartDialog = document.querySelector("#cart-dialog");
-const cartItems = document.querySelector("#cart-items");
-const cartTotal = document.querySelector("#cart-total");
+const cartSelectionPill = document.querySelector("#cart-selection-pill");
+const cartEmptyState = document.querySelector("#cart-empty-state");
+const cartStartShoppingBtn = document.querySelector("#cart-start-shopping-btn");
+const cartItems = document.querySelector("#cart-items-list");
+const cartTotal = document.querySelector("#cart-total-packets");
 const cartCount = document.querySelector("#cart-count");
 const openCartButton = document.querySelector("#open-cart");
 const headerSearchButton = document.querySelector("#header-search-btn");
 const heroSection = document.querySelector("#home");
 const floatingCartButton = document.querySelector("#floating-cart-button");
 const floatingCartCount = document.querySelector("#floating-cart-count");
-const clearCartButton = document.querySelector("#clear-cart-button");
-const checkoutButton = document.querySelector("#checkout-button");
+const clearCartButton = document.querySelector("#clear-cart-btn");
+const checkoutButton = document.querySelector("#checkout-btn");
 const customerForm = document.querySelector("#customer-form");
 const checkoutDialog = document.querySelector("#checkout-dialog");
 const reviewDialog = document.querySelector("#order-review-dialog");
@@ -736,15 +739,13 @@ function renderCart() {
   floatingCartCount.textContent = countText;
   openCartButton.setAttribute("aria-label", ariaLabel);
   floatingCartButton.setAttribute("aria-label", ariaLabel);
+  if (cartSelectionPill) {
+    cartSelectionPill.textContent = `Your selection • ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
+  }
 
   if (validItems.length === 0) {
-    const empty = makeElement("div", "cart-empty");
-    empty.append(makeElement("p", "", "Your cart is empty."));
-    const browse = makeElement("button", "button button-gold", "Continue Shopping");
-    browse.type = "button";
-    browse.id = "browse-products";
-    empty.append(browse);
-    cartItems.append(empty);
+    if (cartEmptyState) cartEmptyState.hidden = false;
+    if (cartItems) cartItems.hidden = true;
     cartTotal.textContent = "0 packets";
     document.querySelector("#cart-order-notice").hidden = true;
     clearCartButton.disabled = true;
@@ -752,6 +753,8 @@ function renderCart() {
     return;
   }
 
+  if (cartEmptyState) cartEmptyState.hidden = true;
+  if (cartItems) cartItems.hidden = false;
   document.querySelector("#cart-order-notice").hidden = false;
   clearCartButton.disabled = false;
   let estimatedTotal = 0;
@@ -1110,19 +1113,18 @@ cartItems.addEventListener("click", (event) => {
     if (cartAction === "increase") updateCartQuantity(productId, 1);
     if (cartAction === "decrease") updateCartQuantity(productId, -1);
     if (cartAction === "remove") removeFromCart(productId);
-    return;
   }
+});
 
-  if (event.target.closest("#browse-products")) {
+if (cartStartShoppingBtn) {
+  cartStartShoppingBtn.addEventListener("click", () => {
     cartDialog.close();
-    document.querySelector("#menu").scrollIntoView({ behavior: "smooth" });
-  }
-});
-
-document.querySelector("#continue-shopping").addEventListener("click", () => {
-  cartDialog.close();
-  document.querySelector("#menu").scrollIntoView({ behavior: "smooth" });
-});
+    const target = document.querySelector("#products") || document.querySelector("#menu");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+}
 
 clearCartButton.addEventListener("click", () => {
   if (cart.length === 0) return;
