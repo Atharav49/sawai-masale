@@ -171,10 +171,27 @@ function normalizeSearchTokens(rawQuery, { stripGenericMasala = true } = {}) {
   return withoutFillers;
 }
 
+function parseOptionalPrice(rawPrice) {
+  if (rawPrice === null || rawPrice === undefined || rawPrice === "") return null;
+  const numeric = typeof rawPrice === "number" ? rawPrice : Number(String(rawPrice).trim());
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
+}
+
+function getProductUnitPrice(product) {
+  if (!product) return 0;
+  const price = parseOptionalPrice(product.price);
+  return price !== null && price > 0 ? price : 0;
+}
+
+function formatPriceLabel(price) {
+  const numeric = parseOptionalPrice(price);
+  return numeric !== null && numeric > 0 ? `₹${numeric}` : "";
+}
+
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
   const category = raw.category || "other";
-  const unit = String(raw.unit || raw.packSize || "").trim() || "पॅक आकार पुष्टी बाकी";
+  const unit = String(raw.unit || raw.packSize || raw.size || "").trim() || "पॅक आकार पुष्टी बाकी";
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
   const menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
@@ -190,7 +207,7 @@ function normalizeCatalogProduct(raw, fallbackId) {
     menuSection,
     image: raw.image ? String(raw.image) : "assets/product-placeholder.svg",
     description: raw.description ? String(raw.description) : (descriptions[category] || ""),
-    price: typeof raw.price === "number" && !Number.isNaN(raw.price) ? raw.price : null,
+    price: parseOptionalPrice(raw.price),
     unit,
     available: raw.available === false ? false : (raw.available === true ? true : null),
     sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : Number.MAX_SAFE_INTEGER
@@ -345,7 +362,11 @@ function loadCart() {
 
       mergedItems.set(item.productId, (mergedItems.get(item.productId) || 0) + item.quantity);
     });
-    return [...mergedItems].map(([productId, quantity]) => ({ productId, quantity }));
+    return [...mergedItems].map(([productId, quantity]) => ({
+      productId,
+      quantity,
+      unitPrice: getProductUnitPrice(productById.get(productId))
+    }));
   } catch (error) {
     console.error("Could not read the saved cart.", error);
     showMenuStatus("The saved cart could not be read. A new cart has been started.");
@@ -402,6 +423,12 @@ function createMenuProductRow(product) {
   if (product.englishName) {
     titleGroup.append(makeElement("small", "menu-product-en", product.englishName));
   }
+  const initialVariant = pickerVariants[0] || null;
+  const initialPriceLabel = initialVariant ? formatPriceLabel(initialVariant.price) : "";
+  const livePriceBadge = makeElement("span", "product-live-price", initialPriceLabel);
+  livePriceBadge.dataset.productId = initialVariant ? initialVariant.id : product.baseId;
+  livePriceBadge.hidden = !initialPriceLabel;
+  titleGroup.append(livePriceBadge);
   if (isUnavailable) {
     titleGroup.append(makeElement("span", "menu-unavailable-badge", "Not Available • सध्या उपलब्ध नाही"));
   }
@@ -421,7 +448,9 @@ function createMenuProductRow(product) {
   sizeSelect.dataset.variantSelect = product.baseId;
   sizeSelect.disabled = isUnavailable;
   pickerVariants.forEach((variant) => {
-    const option = makeElement("option", "", variant.unit);
+    const variantPriceLabel = formatPriceLabel(variant.price);
+    const optionText = variantPriceLabel ? `${variant.unit} (${variantPriceLabel})` : variant.unit;
+    const option = makeElement("option", "", optionText);
     option.value = variant.id;
     sizeSelect.append(option);
   });
@@ -595,17 +624,30 @@ function syncMenuQuantities() {
   });
 }
 
+function updateRowLivePrice(row, productId) {
+  if (!row) return;
+  const priceBadge = row.querySelector(".product-live-price");
+  if (!priceBadge) return;
+  const variant = productById.get(productId);
+  const label = variant ? formatPriceLabel(variant.price) : "";
+  priceBadge.dataset.productId = productId || "";
+  priceBadge.textContent = label;
+  priceBadge.hidden = !label;
+}
+
 function setCartQuantity(productId, quantity) {
   const product = productById.get(productId);
   if (!product || product.available === false || !product.unit || !Number.isInteger(quantity) || quantity < 0) return;
 
+  const unitPrice = getProductUnitPrice(product);
   const existingItem = cart.find((item) => item.productId === productId);
   if (quantity === 0) {
     cart = cart.filter((item) => item.productId !== productId);
   } else if (existingItem) {
     existingItem.quantity = quantity;
+    existingItem.unitPrice = unitPrice;
   } else {
-    cart.push({ productId, quantity });
+    cart.push({ productId, quantity, unitPrice });
   }
 
   persistAndRenderCart();
@@ -635,7 +677,11 @@ function createCartItem(item, product) {
   if (product.englishName) {
     details.append(makeElement("p", "cart-item-en", product.englishName));
   }
-  details.append(makeElement("p", "cart-item-meta", `Packet Size: ${product.unit}`));
+  const unitPrice = getProductUnitPrice(product);
+  const metaText = unitPrice > 0
+    ? `Packet Size: ${product.unit} · ₹${unitPrice} / packet`
+    : `Packet Size: ${product.unit}`;
+  details.append(makeElement("p", "cart-item-meta", metaText));
   const controls = makeElement("div", "quantity-controls");
   controls.append(makeElement("span", "cart-quantity-label", "Packets:"));
 
@@ -657,6 +703,9 @@ function createCartItem(item, product) {
   row.append(details);
 
   const right = makeElement("div", "cart-item-end");
+  if (unitPrice > 0) {
+    right.append(makeElement("strong", "cart-item-subtotal", `₹${unitPrice * item.quantity}`));
+  }
   const remove = makeElement("button", "remove-cart-item", "Remove");
   remove.type = "button";
   remove.dataset.cartAction = "remove";
@@ -701,12 +750,15 @@ function renderCart() {
 
   document.querySelector("#cart-order-notice").hidden = false;
   clearCartButton.disabled = false;
+  let estimatedTotal = 0;
   validItems.forEach((item) => {
     const product = productById.get(item.productId);
+    estimatedTotal += getProductUnitPrice(product) * item.quantity;
     cartItems.append(createCartItem(item, product));
   });
 
-  cartTotal.textContent = `${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
+  const packetTotalText = `${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
+  cartTotal.textContent = estimatedTotal > 0 ? `${packetTotalText} · ₹${estimatedTotal}` : packetTotalText;
   checkoutButton.disabled = false;
 }
 
@@ -722,9 +774,19 @@ function buildWhatsAppMessage(details) {
   const validItems = getValidCartItems();
   const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
   const totalProducts = new Set(validItems.map((item) => productById.get(item.productId).baseId)).size;
+  let estimatedTotal = 0;
   const orderItems = validItems.map((item, index) => {
     const product = productById.get(item.productId);
     const packetLabel = item.quantity === 1 ? "packet" : "packets";
+    const unitPrice = getProductUnitPrice(product);
+    if (unitPrice > 0) {
+      const subtotal = unitPrice * item.quantity;
+      estimatedTotal += subtotal;
+      return [
+        `${index + 1}. *${product.name}* (${product.unit}) × ${item.quantity} — *₹${subtotal}*`,
+        `   (₹${unitPrice} / packet · ${item.quantity} ${packetLabel})`
+      ].join("\n");
+    }
     return [
       `${index + 1}. *${product.name}*`,
       `Packet Size: ${product.unit}`,
@@ -754,6 +816,7 @@ function buildWhatsAppMessage(details) {
     "",
     `Total Different Products: ${totalProducts}`,
     `Total Packets: ${totalPackets}`,
+    ...(estimatedTotal > 0 ? [`*एकूण रक्कम / Estimated Total: ₹${estimatedTotal}*`] : []),
     "",
     `Additional Notes: ${details.notes || "None"}`,
     "",
@@ -778,18 +841,36 @@ function renderReview(details) {
   ].forEach((line) => reviewCustomer.append(makeElement("p", "", line)));
 
   const validItems = getValidCartItems();
+  let estimatedTotal = 0;
   validItems.forEach((item, index) => {
     const product = productById.get(item.productId);
+    const unitPrice = getProductUnitPrice(product);
+    const subtotal = unitPrice * item.quantity;
+    estimatedTotal += subtotal;
+
     const row = makeElement("div", "review-item");
     const description = makeElement("div", "");
     description.append(makeElement("strong", "", `${index + 1}. ${product.name}`));
-    description.append(makeElement("span", "", `Packet Size: ${product.unit} · Quantity: ${item.quantity} ${item.quantity === 1 ? "packet" : "packets"}`));
+    const metaParts = [
+      `Packet Size: ${product.unit}`,
+      `Quantity: ${item.quantity} ${item.quantity === 1 ? "packet" : "packets"}`
+    ];
+    if (unitPrice > 0) {
+      metaParts.push(`₹${unitPrice} / packet`);
+    }
+    description.append(makeElement("span", "", metaParts.join(" · ")));
     row.append(description);
+    if (subtotal > 0) {
+      row.append(makeElement("strong", "", `₹${subtotal}`));
+    }
     reviewItems.append(row);
   });
 
   const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
-  document.querySelector("#review-total").textContent = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
+  const packetTotalText = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
+  document.querySelector("#review-total").textContent = estimatedTotal > 0
+    ? `${packetTotalText} · ₹${estimatedTotal}`
+    : packetTotalText;
   const shopNumber = window.SAWAI_SHOP_CONFIG.whatsappNumber;
   if (!/^\d{10,15}$/.test(shopNumber)) {
     whatsappOrderLink.hidden = true;
@@ -995,6 +1076,7 @@ menuGrid.addEventListener("change", (event) => {
   const quantity = getCartQuantity(sizeSelect.value);
   row.querySelector(".menu-picker-count").textContent = String(quantity);
   row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
+  updateRowLivePrice(row, sizeSelect.value);
 });
 
 function openCartDialog() {
@@ -1281,6 +1363,12 @@ function setOwnerFormError(element, message) {
 
 function applyCatalogUpdate(nextProducts) {
   rebuildCatalogIndexes(nextProducts);
+  cart.forEach((item) => {
+    const product = productById.get(item.productId);
+    if (product) {
+      item.unitPrice = getProductUnitPrice(product);
+    }
+  });
   updateFilterCounts();
   renderMenu();
   renderCart();
@@ -1323,7 +1411,7 @@ function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder
   priceInput.type = "number";
   priceInput.min = "0";
   priceInput.step = "1";
-  priceInput.placeholder = "Price ₹ (Optional)";
+  priceInput.placeholder = "Price (₹)";
   priceInput.value = price !== null && price !== undefined ? String(price) : "";
   priceInput.setAttribute("aria-label", "Packet price in rupees");
 
