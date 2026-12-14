@@ -1138,6 +1138,14 @@ checkoutButton.addEventListener("click", () => {
   checkoutDialog.showModal();
 });
 
+const checkoutBackToCartBtn = document.querySelector("#checkout-back-to-cart-btn");
+if (checkoutBackToCartBtn) {
+  checkoutBackToCartBtn.addEventListener("click", () => {
+    checkoutDialog.close();
+    openCartDialog();
+  });
+}
+
 customerForm.querySelectorAll("input, textarea").forEach((field) => {
   field.addEventListener("input", () => field.setCustomValidity(""));
 });
