@@ -12,6 +12,8 @@ const FIREBASE_CONFIG = {
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
+const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
+const DEFAULT_SHOP_NOTE = "ताजे मसाले, लोणचे व पापड उपलब्ध आहेत. मोठ्या ऑर्डरसाठी थेट WhatsApp वर संपर्क साधा!";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
   closeTime: "21:00",
@@ -49,6 +51,15 @@ const imageLightboxClose = document.querySelector("#image-lightbox-close");
 const ownerToolbar = document.querySelector("#owner-toolbar");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
+const ownerEditNoteBtn = document.querySelector("#owner-edit-note-btn");
+const ownerEditNoteInlineBtn = document.querySelector("#owner-edit-note-inline-btn");
+const shopNotesCard = document.querySelector("#shop-notes-card");
+const shopNotesText = document.querySelector("#shop-notes-text");
+const ownerNoteModal = document.querySelector("#owner-note-modal");
+const ownerNoteForm = document.querySelector("#owner-note-form");
+const ownerNoteTextarea = document.querySelector("#owner-note-textarea");
+const ownerNoteClearBtn = document.querySelector("#owner-note-clear-btn");
+const ownerNoteError = document.querySelector("#owner-note-error");
 const ownerReportBtn = document.querySelector("#owner-report-btn");
 const ownerReportModal = document.querySelector("#owner-report-modal");
 const reportTabButtons = document.querySelectorAll(".report-tab-btn");
@@ -105,6 +116,7 @@ let lastReviewedOrder = null;
 let currentReportRange = 7;
 let currentReportRows = [];
 let currentShopHours = { ...DEFAULT_SHOP_HOURS };
+let currentShopNote = DEFAULT_SHOP_NOTE;
 
 const SEARCH_SYNONYMS = {
   "कांदा": "kanda",
@@ -1703,6 +1715,77 @@ function openOwnerHoursModal() {
   ownerHoursModal.showModal();
 }
 
+function loadInitialShopNote() {
+  try {
+    const cached = localStorage.getItem(SHOP_NOTE_CACHE_KEY);
+    if (cached !== null) {
+      return cached;
+    }
+  } catch (error) {
+    console.warn("Could not read cached shop note.", error);
+  }
+  return DEFAULT_SHOP_NOTE;
+}
+
+function applyShopNoteUpdate(noteText) {
+  currentShopNote = typeof noteText === "string" ? noteText.trim() : DEFAULT_SHOP_NOTE;
+  const hasNote = currentShopNote.length > 0;
+  if (shopNotesCard) {
+    shopNotesCard.hidden = !hasNote && !isOwnerMode;
+  }
+  if (shopNotesText) {
+    if (hasNote) {
+      shopNotesText.textContent = currentShopNote;
+      shopNotesText.classList.remove("is-empty");
+    } else if (isOwnerMode) {
+      shopNotesText.textContent = "No shop note active. Click ✏️ Edit Note to post an update for customers.";
+      shopNotesText.classList.add("is-empty");
+    } else {
+      shopNotesText.textContent = "";
+      shopNotesText.classList.remove("is-empty");
+    }
+  }
+}
+
+function openOwnerNoteModal() {
+  if (!ownerNoteModal || !ownerNoteForm) return;
+  setOwnerFormError(ownerNoteError, "");
+  if (ownerNoteTextarea) {
+    ownerNoteTextarea.value = currentShopNote || "";
+  }
+  ownerNoteModal.showModal();
+  if (ownerNoteTextarea) {
+    ownerNoteTextarea.focus();
+  }
+}
+
+async function saveShopNoteToFirestore(noteText) {
+  if (!firestoreDb) {
+    setOwnerFormError(ownerNoteError, "Configure FIREBASE_CONFIG in app.js to save shop notes.");
+    return;
+  }
+  const trimmedText = String(noteText || "").trim();
+  try {
+    await firestoreDb.collection("settings").doc("shopInfo").set(
+      {
+        shopNote: trimmedText,
+        noteUpdatedAt: Date.now()
+      },
+      { merge: true }
+    );
+    try {
+      localStorage.setItem(SHOP_NOTE_CACHE_KEY, trimmedText);
+    } catch (cacheError) {
+      console.warn("Could not cache shop note.", cacheError);
+    }
+    applyShopNoteUpdate(trimmedText);
+    if (ownerNoteModal) ownerNoteModal.close();
+  } catch (error) {
+    console.error("Failed to save shop note.", error);
+    setOwnerFormError(ownerNoteError, error.message || "Could not save shop note to Firestore.");
+  }
+}
+
 function openOwnerAuthModal() {
   setOwnerFormError(ownerAuthError, "");
   if (ownerAuthModal) ownerAuthModal.showModal();
@@ -1929,6 +2012,7 @@ function openOwnerReportModal() {
 
 function initFirebaseStorefront() {
   applyShopHoursUpdate(loadInitialShopHours());
+  applyShopNoteUpdate(loadInitialShopNote());
 
   let logoTapCount = 0;
   let logoTapTimer = null;
@@ -1997,6 +2081,25 @@ function initFirebaseStorefront() {
 
   if (contactEditHoursBtn) {
     contactEditHoursBtn.addEventListener("click", openOwnerHoursModal);
+  }
+
+  [ownerEditNoteBtn, ownerEditNoteInlineBtn].forEach((btn) => {
+    if (btn) btn.addEventListener("click", openOwnerNoteModal);
+  });
+
+  if (ownerNoteForm) {
+    ownerNoteForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setOwnerFormError(ownerNoteError, "");
+      await saveShopNoteToFirestore(ownerNoteTextarea ? ownerNoteTextarea.value : "");
+    });
+  }
+
+  if (ownerNoteClearBtn) {
+    ownerNoteClearBtn.addEventListener("click", async () => {
+      setOwnerFormError(ownerNoteError, "");
+      await saveShopNoteToFirestore("");
+    });
   }
 
   if (ownerReportBtn) {
@@ -2295,13 +2398,16 @@ function initFirebaseStorefront() {
       if (!doc.exists) {
         try {
           localStorage.removeItem(SHOP_HOURS_CACHE_KEY);
+          localStorage.removeItem(SHOP_NOTE_CACHE_KEY);
         } catch (error) {
           console.warn("Could not clear stale shop hours cache.", error);
         }
         applyShopHoursUpdate(DEFAULT_SHOP_HOURS);
+        applyShopNoteUpdate(DEFAULT_SHOP_NOTE);
         return;
       }
-      const normalized = normalizeShopHours(doc.data());
+      const data = doc.data() || {};
+      const normalized = normalizeShopHours(data);
       try {
         localStorage.setItem(
           SHOP_HOURS_CACHE_KEY,
@@ -2311,6 +2417,16 @@ function initFirebaseStorefront() {
         console.warn("Could not cache shop hours.", error);
       }
       applyShopHoursUpdate(normalized);
+
+      if (Object.prototype.hasOwnProperty.call(data, "shopNote")) {
+        const nextNote = String(data.shopNote || "").trim();
+        try {
+          localStorage.setItem(SHOP_NOTE_CACHE_KEY, nextNote);
+        } catch (error) {
+          console.warn("Could not cache shop note.", error);
+        }
+        applyShopNoteUpdate(nextNote);
+      }
     },
     (error) => {
       console.warn("Firestore shop timing listener fell back to local hours.", error);
@@ -2322,6 +2438,8 @@ function initFirebaseStorefront() {
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
+    if (ownerEditNoteInlineBtn) ownerEditNoteInlineBtn.hidden = !isOwnerMode;
+    applyShopNoteUpdate(currentShopNote);
     updateInstallButtonVisibility();
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();

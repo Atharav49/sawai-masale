@@ -27,6 +27,7 @@
     <div class="owner-toolbar-actions">
       <button type="button" id="owner-add-product-btn" class="owner-toolbar-btn owner-toolbar-btn--primary">+ Add Product Permanently</button>
       <button type="button" id="owner-edit-hours-btn" class="owner-toolbar-btn">🕒 Edit Shop Time</button>
+      <button type="button" id="owner-edit-note-btn" class="owner-toolbar-btn">📌 Edit Note</button>
       <button type="button" id="owner-report-btn" class="owner-toolbar-btn">📊 Store Report</button>
       <button type="button" id="install-app-btn" class="owner-toolbar-btn" hidden>📲 Install App</button>
       <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">Upload Initial Catalog</button>
@@ -93,6 +94,17 @@
 
     <section class="menu-section section-wrap" id="menu">
       <span id="products" class="scroll-anchor" aria-hidden="true"></span>
+      <div class="shop-notes-card" id="shop-notes-card">
+        <div class="shop-notes-header">
+          <span class="shop-notes-badge">📌 सूचना • Shop Note</span>
+          <button type="button" id="owner-edit-note-inline-btn" class="owner-inline-note-btn" hidden>
+            ✏️ Edit Note
+          </button>
+        </div>
+        <p class="shop-notes-text" id="shop-notes-text">
+          ताजे मसाले, लोणचे व पापड उपलब्ध आहेत. मोठ्या ऑर्डरसाठी थेट WhatsApp वर संपर्क साधा!
+        </p>
+      </div>
       <div class="section-heading">
         <div>
           <p class="eyebrow"><span></span> चवदार निवड</p>
@@ -578,6 +590,26 @@
       <div class="dialog-actions">
         <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-hours-modal">Cancel</button>
         <button class="button button-gold" id="owner-hours-submit" type="submit">Save Shop Timing</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="shop-dialog owner-modal" id="owner-note-modal" aria-labelledby="owner-note-title" aria-modal="true">
+    <div class="dialog-header owner-modal-header">
+      <div>
+        <p class="eyebrow owner-eyebrow"><span></span> Live Storefront</p>
+        <h2 id="owner-note-title">Edit <em>Shop Note</em></h2>
+      </div>
+      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-note-modal" aria-label="Close shop note editor">×</button>
+    </div>
+    <form class="customer-form owner-form" id="owner-note-form">
+      <label for="owner-note-textarea">सूचना / Customer Note</label>
+      <textarea id="owner-note-textarea" name="shopNote" rows="4" maxlength="500" placeholder="Write shop announcement, stock update, or customer note in Marathi or English..."></textarea>
+      <p class="owner-form-error" id="owner-note-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-outline owner-btn-outline" id="owner-note-clear-btn" type="button">Clear Note</button>
+        <button class="button button-outline owner-btn-outline" type="button" data-close-dialog="owner-note-modal">Cancel</button>
+        <button class="button button-gold" id="owner-note-submit" type="submit">Save Note</button>
       </div>
     </form>
   </dialog>
