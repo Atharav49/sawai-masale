@@ -27,6 +27,7 @@
     <div class="owner-toolbar-actions">
       <button type="button" id="owner-add-product-btn" class="owner-toolbar-btn owner-toolbar-btn--primary">+ Add Product Permanently</button>
       <button type="button" id="owner-edit-hours-btn" class="owner-toolbar-btn">🕒 Edit Shop Time</button>
+      <button type="button" id="owner-report-btn" class="owner-toolbar-btn">📊 Store Report</button>
       <button type="button" id="install-app-btn" class="owner-toolbar-btn" hidden>📲 Install App</button>
       <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">Upload Initial Catalog</button>
       <button type="button" id="owner-logout-btn" class="owner-toolbar-btn owner-toolbar-btn--danger">Logout</button>
@@ -579,6 +580,67 @@
         <button class="button button-gold" id="owner-hours-submit" type="submit">Save Shop Timing</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="shop-dialog owner-modal owner-report-modal" id="owner-report-modal" aria-labelledby="owner-report-title" aria-modal="true">
+    <div class="dialog-header owner-modal-header">
+      <div>
+        <p class="eyebrow owner-eyebrow"><span></span> Store Analytics</p>
+        <h2 id="owner-report-title">Store <em>Report</em></h2>
+      </div>
+      <button class="dialog-close owner-modal-close" type="button" data-close-dialog="owner-report-modal" aria-label="Close store report">×</button>
+    </div>
+
+    <div class="report-controls">
+      <div class="report-tabs" role="tablist" aria-label="Report period">
+        <button type="button" class="report-tab-btn is-active" data-range="7" aria-pressed="true">Weekly (Last 7 Days)</button>
+        <button type="button" class="report-tab-btn" data-range="30" aria-pressed="false">Monthly (Last 30 Days)</button>
+      </div>
+      <button type="button" id="download-report-csv-btn" class="button button-gold report-csv-btn">⬇️ Download CSV</button>
+    </div>
+
+    <p class="report-status" id="report-status-msg" aria-live="polite" hidden></p>
+
+    <div class="report-stats-grid">
+      <div class="report-stat-card">
+        <small>Website Visitors</small>
+        <strong id="report-total-visits">0</strong>
+      </div>
+      <div class="report-stat-card">
+        <small>WhatsApp Orders</small>
+        <strong id="report-total-orders">0</strong>
+      </div>
+      <div class="report-stat-card">
+        <small>Conversion Rate</small>
+        <strong id="report-conversion-rate">0%</strong>
+      </div>
+      <div class="report-stat-card">
+        <small>Estimated Order Value</small>
+        <strong id="report-total-revenue">₹0</strong>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <h3>Daily Breakdown</h3>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Visitors</th>
+              <th>Orders</th>
+              <th>Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="report-daily-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <h3>Recent WhatsApp Orders</h3>
+      <div class="report-orders-list" id="report-orders-list"></div>
+    </div>
   </dialog>
 </body>
 </html>

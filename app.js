@@ -49,6 +49,17 @@ const imageLightboxClose = document.querySelector("#image-lightbox-close");
 const ownerToolbar = document.querySelector("#owner-toolbar");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
+const ownerReportBtn = document.querySelector("#owner-report-btn");
+const ownerReportModal = document.querySelector("#owner-report-modal");
+const reportTabButtons = document.querySelectorAll(".report-tab-btn");
+const downloadReportCsvBtn = document.querySelector("#download-report-csv-btn");
+const reportStatusMsg = document.querySelector("#report-status-msg");
+const reportTotalVisits = document.querySelector("#report-total-visits");
+const reportTotalOrders = document.querySelector("#report-total-orders");
+const reportConversionRate = document.querySelector("#report-conversion-rate");
+const reportTotalRevenue = document.querySelector("#report-total-revenue");
+const reportDailyTbody = document.querySelector("#report-daily-tbody");
+const reportOrdersList = document.querySelector("#report-orders-list");
 const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
 const ownerLogoutBtn = document.querySelector("#owner-logout-btn");
 const contactShopHours = document.querySelector("#contact-shop-hours");
@@ -90,6 +101,9 @@ let isOwnerMode = false;
 let firebaseAuth = null;
 let firestoreDb = null;
 let editingProductState = null;
+let lastReviewedOrder = null;
+let currentReportRange = 7;
+let currentReportRows = [];
 let currentShopHours = { ...DEFAULT_SHOP_HOURS };
 
 const SEARCH_SYNONYMS = {
@@ -825,11 +839,15 @@ function renderReview(details) {
 
   const validItems = getValidCartItems();
   let estimatedTotal = 0;
+  const shortParts = [];
   validItems.forEach((item, index) => {
     const product = productById.get(item.productId);
     const unitPrice = getProductUnitPrice(product);
     const subtotal = unitPrice * item.quantity;
     estimatedTotal += subtotal;
+    if (index < 3) {
+      shortParts.push(`${product.name} (${product.unit}) ×${item.quantity}`);
+    }
 
     const row = makeElement("div", "review-item");
     const description = makeElement("div", "");
@@ -850,6 +868,14 @@ function renderReview(details) {
   });
 
   const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
+  const shortItemSummary = shortParts.join(", ") + (validItems.length > 3 ? ` +${validItems.length - 3} more` : "");
+  lastReviewedOrder = {
+    customerName: details.name,
+    totalPackets,
+    orderTotal: estimatedTotal,
+    shortItemSummary,
+    logged: false
+  };
   const packetTotalText = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
   document.querySelector("#review-total").textContent = estimatedTotal > 0
     ? `${packetTotalText} · ₹${estimatedTotal}`
@@ -1131,6 +1157,10 @@ customerForm.addEventListener("submit", (event) => {
 
 whatsappOrderLink.addEventListener("click", () => {
   whatsappReadyMessage.hidden = false;
+  if (lastReviewedOrder && !lastReviewedOrder.logged) {
+    lastReviewedOrder.logged = true;
+    logWhatsAppOrder(lastReviewedOrder);
+  }
 });
 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
@@ -1692,6 +1722,211 @@ function checkOwnerHashTrigger() {
   }
 }
 
+function getISTDateKey(offsetDays = 0) {
+  const target = new Date(Date.now() + offsetDays * 86400000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(target);
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+function trackDailyVisit() {
+  if (!firestoreDb || isOwnerMode || typeof firebase === "undefined") return;
+  const todayKey = getISTDateKey(0);
+  const storageKey = `sawai_visit_logged_${todayKey}`;
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+    sessionStorage.setItem(storageKey, "1");
+  } catch (error) {
+    return;
+  }
+
+  firestoreDb.collection("analytics_daily").doc(todayKey).set(
+    {
+      date: todayKey,
+      visits: firebase.firestore.FieldValue.increment(1)
+    },
+    { merge: true }
+  ).catch((error) => {
+    console.warn("Visit tracking skipped.", error);
+  });
+}
+
+function logWhatsAppOrder(order) {
+  if (!firestoreDb || typeof firebase === "undefined" || !order) return;
+  const todayKey = getISTDateKey(0);
+  const orderAmount = Number(order.orderTotal) || 0;
+
+  firestoreDb.collection("analytics_daily").doc(todayKey).set(
+    {
+      date: todayKey,
+      orders: firebase.firestore.FieldValue.increment(1),
+      revenue: firebase.firestore.FieldValue.increment(orderAmount)
+    },
+    { merge: true }
+  ).catch((error) => {
+    console.warn("Order analytics increment skipped.", error);
+  });
+
+  firestoreDb.collection("orders_log").add({
+    date: todayKey,
+    createdAt: Date.now(),
+    customerName: order.customerName || "Customer",
+    itemCount: Number(order.totalPackets) || 0,
+    totalAmount: orderAmount,
+    summary: order.shortItemSummary || ""
+  }).catch((error) => {
+    console.warn("Order log write skipped.", error);
+  });
+}
+
+async function loadOwnerStoreReport(rangeDays = currentReportRange) {
+  currentReportRange = rangeDays === 30 ? 30 : 7;
+  reportTabButtons.forEach((btn) => {
+    const isActive = Number(btn.dataset.range) === currentReportRange;
+    btn.classList.toggle("is-active", isActive);
+    btn.setAttribute("aria-pressed", String(isActive));
+  });
+
+  if (!firestoreDb) {
+    if (reportStatusMsg) {
+      reportStatusMsg.textContent = "Configure FIREBASE_CONFIG to view live Firestore analytics.";
+      reportStatusMsg.hidden = false;
+    }
+    return;
+  }
+
+  if (reportStatusMsg) {
+    reportStatusMsg.textContent = "Loading report data...";
+    reportStatusMsg.hidden = false;
+  }
+
+  const startDateKey = getISTDateKey(-(currentReportRange - 1));
+
+  try {
+    const [dailySnap, ordersSnap] = await Promise.all([
+      firestoreDb.collection("analytics_daily").where("date", ">=", startDateKey).get(),
+      firestoreDb.collection("orders_log").where("date", ">=", startDateKey).get()
+    ]);
+
+    const dailyByDate = new Map();
+    dailySnap.docs.forEach((doc) => {
+      const data = doc.data() || {};
+      const key = String(data.date || doc.id);
+      dailyByDate.set(key, {
+        date: key,
+        visits: Number(data.visits) || 0,
+        orders: Number(data.orders) || 0,
+        revenue: Number(data.revenue) || 0
+      });
+    });
+
+    const rows = [];
+    for (let offset = 0; offset < currentReportRange; offset += 1) {
+      const dateKey = getISTDateKey(-offset);
+      const entry = dailyByDate.get(dateKey) || { date: dateKey, visits: 0, orders: 0, revenue: 0 };
+      rows.push(entry);
+    }
+    currentReportRows = rows;
+
+    const totals = rows.reduce((acc, row) => ({
+      visits: acc.visits + row.visits,
+      orders: acc.orders + row.orders,
+      revenue: acc.revenue + row.revenue
+    }), { visits: 0, orders: 0, revenue: 0 });
+
+    const conversion = totals.visits > 0
+      ? `${((totals.orders / totals.visits) * 100).toFixed(1)}%`
+      : "0%";
+
+    if (reportTotalVisits) reportTotalVisits.textContent = String(totals.visits);
+    if (reportTotalOrders) reportTotalOrders.textContent = String(totals.orders);
+    if (reportConversionRate) reportConversionRate.textContent = conversion;
+    if (reportTotalRevenue) reportTotalRevenue.textContent = `₹${totals.revenue}`;
+
+    if (reportDailyTbody) {
+      reportDailyTbody.replaceChildren();
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        tr.append(
+          makeElement("td", "", row.date),
+          makeElement("td", "", String(row.visits)),
+          makeElement("td", "", String(row.orders)),
+          makeElement("td", "", `₹${row.revenue}`)
+        );
+        reportDailyTbody.append(tr);
+      });
+    }
+
+    const recentOrders = ordersSnap.docs
+      .map((doc) => doc.data() || {})
+      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+      .slice(0, 25);
+
+    if (reportOrdersList) {
+      reportOrdersList.replaceChildren();
+      if (recentOrders.length === 0) {
+        reportOrdersList.append(makeElement("p", "report-empty-note", "No WhatsApp orders recorded in this period yet."));
+      } else {
+        recentOrders.forEach((order) => {
+          const card = makeElement("div", "report-order-row");
+          const info = makeElement("div", "report-order-info");
+          info.append(makeElement("strong", "", `${order.customerName || "Customer"} · ${order.date || ""}`));
+          const itemLabel = `${order.itemCount || 0} ${order.itemCount === 1 ? "packet" : "packets"}`;
+          info.append(makeElement("small", "", order.summary ? `${itemLabel} — ${order.summary}` : itemLabel));
+          const totalText = Number(order.totalAmount) > 0 ? `₹${order.totalAmount}` : itemLabel;
+          card.append(info, makeElement("span", "report-order-total", totalText));
+          reportOrdersList.append(card);
+        });
+      }
+    }
+
+    if (reportStatusMsg) reportStatusMsg.hidden = true;
+  } catch (error) {
+    console.error("Failed to load store report.", error);
+    if (reportStatusMsg) {
+      reportStatusMsg.textContent = error.message || "Could not load report. Check Firestore rules.";
+      reportStatusMsg.hidden = false;
+    }
+  }
+}
+
+function downloadStoreReportCsv() {
+  const rows = currentReportRows.length > 0 ? currentReportRows : [];
+  const header = ["Date", "Visitors", "Orders", "Amount (INR)"];
+  const csvLines = [
+    header.join(","),
+    ...rows.map((row) => [
+      `"${String(row.date).replace(/"/g, '""')}"`,
+      row.visits,
+      row.orders,
+      row.revenue
+    ].join(","))
+  ];
+  const csvContent = `\uFEFF${csvLines.join("\r\n")}`;
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = currentReportRange === 30
+    ? "sawai-masale-monthly-report.csv"
+    : "sawai-masale-weekly-report.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function openOwnerReportModal() {
+  if (!ownerReportModal) return;
+  ownerReportModal.showModal();
+  loadOwnerStoreReport(currentReportRange);
+}
+
 function initFirebaseStorefront() {
   applyShopHoursUpdate(loadInitialShopHours());
 
@@ -1762,6 +1997,21 @@ function initFirebaseStorefront() {
 
   if (contactEditHoursBtn) {
     contactEditHoursBtn.addEventListener("click", openOwnerHoursModal);
+  }
+
+  if (ownerReportBtn) {
+    ownerReportBtn.addEventListener("click", openOwnerReportModal);
+  }
+
+  reportTabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const range = Number(btn.dataset.range) === 30 ? 30 : 7;
+      loadOwnerStoreReport(range);
+    });
+  });
+
+  if (downloadReportCsvBtn) {
+    downloadReportCsvBtn.addEventListener("click", downloadStoreReportCsv);
   }
 
   if (ownerHoursForm) {
@@ -2075,6 +2325,15 @@ function initFirebaseStorefront() {
     updateInstallButtonVisibility();
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();
+    }
+    if (isOwnerMode) {
+      try {
+        sessionStorage.setItem(`sawai_visit_logged_${getISTDateKey(0)}`, "1");
+      } catch (error) {
+        // Ignore storage restrictions
+      }
+    } else {
+      trackDailyVisit();
     }
     renderMenu();
   });
