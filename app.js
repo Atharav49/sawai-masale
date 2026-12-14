@@ -13,7 +13,7 @@ const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
-const DEFAULT_SHOP_NOTE = "ताजे मसाले, लोणचे व पापड उपलब्ध आहेत. मोठ्या ऑर्डरसाठी थेट WhatsApp वर संपर्क साधा!";
+const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
   closeTime: "21:00",

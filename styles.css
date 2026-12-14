@@ -1478,6 +1478,7 @@ body.is-owner-mode .site-header {
   border: 1px solid #e2c589;
   border-left: 4px solid #8b1e16;
   border-radius: 10px;
+  text-align: center;
   box-shadow: 0 2px 8px rgba(44, 24, 16, 0.05);
 }
 .shop-notes-card[hidden] {
@@ -1486,21 +1487,22 @@ body.is-owner-mode .site-header {
 .shop-notes-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
   margin-bottom: 6px;
 }
 .shop-notes-badge {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #8b1e16;
   letter-spacing: 0.3px;
 }
 .shop-notes-text {
-  margin: 0;
+  margin: 0 auto;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
   color: #2c1810;
+  text-align: center;
   white-space: pre-line;
 }
 .shop-notes-text.is-empty {
