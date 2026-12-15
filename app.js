@@ -21,7 +21,6 @@ const DEFAULT_SHOP_HOURS = Object.freeze({
   closedToday: false
 });
 
-const filterButtons = document.querySelectorAll(".filter-button");
 const brandFilterButtons = document.querySelectorAll(".brand-filter-button");
 const menuSearchInput = document.querySelector("#menu-search-input");
 const voiceSearchButton = document.querySelector("#voice-search-button");
@@ -323,15 +322,6 @@ function productMatchesTokens(product, queryTokens) {
   return queryTokens.every((token) => searchableText.includes(token));
 }
 
-function setActiveFilter(filterValue) {
-  activeFilter = filterValue;
-  filterButtons.forEach((button) => {
-    const isActive = button.dataset.filter === filterValue;
-    button.classList.toggle("is-active", isActive);
-    button.setAttribute("aria-pressed", String(isActive));
-  });
-}
-
 function setActiveBrand(brandValue) {
   activeBrand = brandValue;
   brandFilterButtons.forEach((button) => {
@@ -341,7 +331,7 @@ function setActiveBrand(brandValue) {
   });
 }
 
-let activeFilter = "all";
+const activeCategory = "all";
 let activeBrand = "all";
 let searchQuery = "";
 let cart = loadCart();
@@ -612,18 +602,12 @@ function createMenuProductRow(product) {
 }
 
 function updateFilterCounts() {
-  const categoryCounts = new Map();
   const brandCounts = new Map();
   const otherBrandBaseIds = new Set();
   const allBaseIds = new Set();
 
   products.forEach((product) => {
     allBaseIds.add(product.baseId);
-    if (!categoryCounts.has(product.category)) {
-      categoryCounts.set(product.category, new Set());
-    }
-    categoryCounts.get(product.category).add(product.baseId);
-
     const productBrand = product.brand || "Sawai";
     if (!brandCounts.has(productBrand)) {
       brandCounts.set(productBrand, new Set());
@@ -632,16 +616,6 @@ function updateFilterCounts() {
     if (!PRIMARY_BRAND_FILTERS.has(productBrand)) {
       otherBrandBaseIds.add(product.baseId);
     }
-  });
-
-  filterButtons.forEach((button) => {
-    const filter = button.dataset.filter;
-    const baseLabel = button.dataset.label || button.textContent.trim();
-    button.dataset.label = baseLabel;
-    const count = filter === "all"
-      ? allBaseIds.size
-      : (categoryCounts.get(filter) ? categoryCounts.get(filter).size : 0);
-    button.textContent = `${baseLabel} (${count})`;
   });
 
   brandFilterButtons.forEach((button) => {
@@ -663,7 +637,7 @@ function updateFilterCounts() {
 function renderMenu() {
   const queryTokens = normalizeSearchTokens(searchQuery);
   const visibleProducts = products.filter((product) => {
-    const matchesCategory = activeFilter === "all" || product.category === activeFilter;
+    const matchesCategory = activeCategory === "all" || product.category === activeCategory;
     if (!matchesCategory) return false;
     if (!matchesBrandFilter(product, activeBrand)) return false;
     return productMatchesTokens(product, queryTokens);
@@ -1129,8 +1103,7 @@ function setupVoiceSearch() {
       return;
     }
 
-    if (activeFilter !== "all" || activeBrand !== "all") {
-      setActiveFilter("all");
+    if (activeBrand !== "all") {
       setActiveBrand("all");
       renderMenu();
     }
@@ -1179,13 +1152,6 @@ function setupVoiceSearch() {
 }
 
 setupVoiceSearch();
-
-filterButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    setActiveFilter(button.dataset.filter);
-    renderMenu();
-  });
-});
 
 brandFilterButtons.forEach((button) => {
   button.addEventListener("click", () => {
