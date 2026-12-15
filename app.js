@@ -49,10 +49,11 @@ const checkoutDialog = document.querySelector("#checkout-dialog");
 const reviewDialog = document.querySelector("#order-review-dialog");
 const whatsappOrderLink = document.querySelector("#whatsapp-order-link");
 const whatsappReadyMessage = document.querySelector("#whatsapp-ready-message");
-const imageLightbox = document.querySelector("#image-lightbox");
-const imageLightboxImg = document.querySelector("#image-lightbox-img");
-const imageLightboxCaption = document.querySelector("#image-lightbox-caption");
-const imageLightboxClose = document.querySelector("#image-lightbox-close");
+const imageZoomOverlay = document.querySelector("#image-zoom-overlay");
+const imageZoomModal = document.querySelector("#image-zoom-modal");
+const imageZoomImg = document.querySelector("#image-zoom-img");
+const imageZoomTitle = document.querySelector("#image-zoom-title");
+const imageZoomCloseBtn = document.querySelector("#image-zoom-close-btn");
 const ownerToolbar = document.querySelector("#owner-toolbar");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
@@ -535,8 +536,9 @@ function createMenuProductRow(product) {
     row.classList.add("is-unavailable");
   }
 
-  const thumbButton = makeElement("button", "menu-product-thumb-btn");
+  const thumbButton = makeElement("button", "menu-product-thumb-btn product-thumb-container");
   thumbButton.type = "button";
+  thumbButton.style.cursor = "pointer";
   thumbButton.setAttribute("aria-label", `View ${product.name} image`);
 
   const thumbImg = makeElement("img", "menu-product-thumb");
@@ -1219,42 +1221,129 @@ if (document.fonts && document.fonts.ready) {
   });
 }
 
-let lastFocusedThumb = null;
+let activeZoomState = null;
+let imageZoomCleanupTimer = null;
 
-function openImageLightbox(thumbImg, triggerButton) {
-  if (!imageLightbox || !imageLightboxImg || !imageLightboxCaption) return;
-  imageLightboxImg.src = thumbImg.currentSrc || thumbImg.src;
-  imageLightboxImg.alt = thumbImg.alt;
-  imageLightboxCaption.textContent = thumbImg.alt;
-  imageLightbox.hidden = false;
-  lastFocusedThumb = triggerButton || null;
-  if (imageLightboxClose) imageLightboxClose.focus();
-}
-
-function closeImageLightbox() {
-  if (!imageLightbox || imageLightbox.hidden) return;
-  imageLightbox.hidden = true;
-  if (lastFocusedThumb && lastFocusedThumb.isConnected) {
-    lastFocusedThumb.focus();
+function finalizeImageZoomClose() {
+  if (imageZoomCleanupTimer) {
+    clearTimeout(imageZoomCleanupTimer);
+    imageZoomCleanupTimer = null;
   }
-  lastFocusedThumb = null;
+  if (!imageZoomOverlay || !imageZoomModal) return;
+  imageZoomOverlay.classList.remove("active");
+  imageZoomOverlay.hidden = true;
+  imageZoomModal.style.transition = "";
+  imageZoomModal.style.transform = "";
+
+  const trigger = activeZoomState && activeZoomState.triggerButton;
+  activeZoomState = null;
+  if (trigger && trigger.isConnected) {
+    trigger.focus();
+  }
 }
 
-if (imageLightboxClose) {
-  imageLightboxClose.addEventListener("click", closeImageLightbox);
+function openImageZoom(thumbImg, triggerButton) {
+  if (!imageZoomOverlay || !imageZoomModal || !imageZoomImg || !imageZoomTitle || !thumbImg) return;
+
+  if (imageZoomCleanupTimer) {
+    clearTimeout(imageZoomCleanupTimer);
+    imageZoomCleanupTimer = null;
+  }
+
+  const startRect = thumbImg.getBoundingClientRect();
+  activeZoomState = {
+    thumbImg,
+    triggerButton: triggerButton || null,
+    startRect,
+    isClosing: false
+  };
+
+  imageZoomImg.src = thumbImg.currentSrc || thumbImg.src;
+  imageZoomImg.alt = thumbImg.alt;
+  imageZoomTitle.textContent = thumbImg.alt;
+
+  imageZoomModal.style.transition = "none";
+  imageZoomModal.style.transform = "";
+  imageZoomOverlay.classList.remove("active");
+  imageZoomOverlay.hidden = false;
+
+  const endRect = imageZoomModal.getBoundingClientRect();
+  const scaleX = endRect.width > 0 ? startRect.width / endRect.width : 0.2;
+  const scaleY = endRect.height > 0 ? startRect.height / endRect.height : 0.2;
+  const translateX = (startRect.left + startRect.width / 2) - (endRect.left + endRect.width / 2);
+  const translateY = (startRect.top + startRect.height / 2) - (endRect.top + endRect.height / 2);
+
+  imageZoomModal.style.transformOrigin = "center";
+  imageZoomModal.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})`;
+  void imageZoomModal.offsetWidth;
+
+  imageZoomModal.style.transition = "";
+  imageZoomModal.style.transform = "translate(0, 0) scale(1)";
+  imageZoomOverlay.classList.add("active");
+
+  if (imageZoomCloseBtn) imageZoomCloseBtn.focus({ preventScroll: true });
 }
 
-if (imageLightbox) {
-  imageLightbox.addEventListener("click", (event) => {
-    if (event.target === imageLightbox) {
-      closeImageLightbox();
+function closeImageZoom() {
+  if (!imageZoomOverlay || !imageZoomModal || imageZoomOverlay.hidden) return;
+  if (activeZoomState && activeZoomState.isClosing) return;
+
+  if (activeZoomState) {
+    activeZoomState.isClosing = true;
+  }
+
+  let targetRect = activeZoomState ? activeZoomState.startRect : null;
+  if (activeZoomState && activeZoomState.thumbImg && activeZoomState.thumbImg.isConnected) {
+    const liveRect = activeZoomState.thumbImg.getBoundingClientRect();
+    if (liveRect.width > 0 && liveRect.height > 0) {
+      targetRect = liveRect;
+    }
+  }
+
+  imageZoomOverlay.classList.remove("active");
+
+  if (!targetRect) {
+    finalizeImageZoomClose();
+    return;
+  }
+
+  const endRect = imageZoomModal.getBoundingClientRect();
+  const scaleX = endRect.width > 0 ? targetRect.width / endRect.width : 0.2;
+  const scaleY = endRect.height > 0 ? targetRect.height / endRect.height : 0.2;
+  const translateX = (targetRect.left + targetRect.width / 2) - (endRect.left + endRect.width / 2);
+  const translateY = (targetRect.top + targetRect.height / 2) - (endRect.top + endRect.height / 2);
+
+  imageZoomModal.style.transition = "transform 0.28s cubic-bezier(0.25, 1, 0.5, 1)";
+  imageZoomModal.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})`;
+
+  const onTransitionEnd = (event) => {
+    if (event.target !== imageZoomModal || event.propertyName !== "transform") return;
+    imageZoomModal.removeEventListener("transitionend", onTransitionEnd);
+    finalizeImageZoomClose();
+  };
+
+  imageZoomModal.addEventListener("transitionend", onTransitionEnd);
+  imageZoomCleanupTimer = setTimeout(() => {
+    imageZoomModal.removeEventListener("transitionend", onTransitionEnd);
+    finalizeImageZoomClose();
+  }, 360);
+}
+
+if (imageZoomCloseBtn) {
+  imageZoomCloseBtn.addEventListener("click", closeImageZoom);
+}
+
+if (imageZoomOverlay) {
+  imageZoomOverlay.addEventListener("click", (event) => {
+    if (event.target === imageZoomOverlay) {
+      closeImageZoom();
     }
   });
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && imageLightbox && !imageLightbox.hidden) {
-    closeImageLightbox();
+  if (event.key === "Escape" && imageZoomOverlay && !imageZoomOverlay.hidden) {
+    closeImageZoom();
   }
 });
 
@@ -1274,11 +1363,11 @@ menuGrid.addEventListener("click", (event) => {
     return;
   }
 
-  const thumbButton = event.target.closest(".menu-product-thumb-btn");
-  if (thumbButton) {
-    const thumbImg = thumbButton.querySelector("img");
+  const thumbContainer = event.target.closest(".product-thumb-container, .menu-product-thumb-btn");
+  if (thumbContainer) {
+    const thumbImg = thumbContainer.querySelector("img");
     if (thumbImg) {
-      openImageLightbox(thumbImg, thumbButton);
+      openImageZoom(thumbImg, thumbContainer);
     }
     return;
   }
@@ -1518,7 +1607,7 @@ function setupHeroCarousel() {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const tag = document.activeElement ? document.activeElement.tagName : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (document.querySelector("dialog[open]") || (imageLightbox && !imageLightbox.hidden)) return;
+    if (document.querySelector("dialog[open]") || (imageZoomOverlay && !imageZoomOverlay.hidden)) return;
     showSlide(event.key === "ArrowLeft" ? currentIndex - 1 : currentIndex + 1);
     startAutoPlay();
   });

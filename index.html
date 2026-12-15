@@ -438,11 +438,18 @@
     <a href="#" data-shop-phone>☎ Call</a>
     <a href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
   </nav>
-  <div class="image-lightbox" id="image-lightbox" hidden role="dialog" aria-modal="true" aria-label="Product image preview">
-    <div class="image-lightbox-card">
-      <button class="image-lightbox-close" id="image-lightbox-close" type="button" aria-label="Close image preview">✕</button>
-      <img id="image-lightbox-img" src="" alt="">
-      <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
+  <div id="image-zoom-overlay" class="image-zoom-overlay" hidden role="dialog" aria-modal="true" aria-label="Product image preview">
+    <div class="image-zoom-modal" id="image-zoom-modal">
+      <button type="button" class="image-zoom-close-btn" id="image-zoom-close-btn" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div class="image-zoom-card">
+        <img id="image-zoom-img" src="" alt="">
+        <div class="image-zoom-title" id="image-zoom-title"></div>
+      </div>
     </div>
   </div>
 
