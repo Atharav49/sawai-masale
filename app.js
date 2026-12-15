@@ -21,7 +21,9 @@ const DEFAULT_SHOP_HOURS = Object.freeze({
   closedToday: false
 });
 
-const brandFilterButtons = document.querySelectorAll(".brand-filter-button");
+const brandFilterBar = document.querySelector("#brand-filters");
+const brandSlidingIndicator = document.querySelector("#brand-sliding-indicator");
+const brandFilterButtons = document.querySelectorAll(".brand-pill");
 const menuSearchInput = document.querySelector("#menu-search-input");
 const voiceSearchButton = document.querySelector("#voice-search-button");
 const menuGrid = document.querySelector("#menu-grid");
@@ -322,13 +324,54 @@ function productMatchesTokens(product, queryTokens) {
   return queryTokens.every((token) => searchableText.includes(token));
 }
 
-function setActiveBrand(brandValue) {
+function getActiveBrandButton() {
+  return (
+    Array.from(brandFilterButtons).find((button) => button.dataset.brand === activeBrand) ||
+    brandFilterButtons[0] ||
+    null
+  );
+}
+
+function moveBrandIndicator(activeButton, instant = false) {
+  if (!brandFilterBar || !brandSlidingIndicator || !activeButton) return;
+  const left = activeButton.offsetLeft;
+  const width = activeButton.offsetWidth;
+  const top = activeButton.offsetTop;
+  const height = activeButton.offsetHeight;
+  if (!width || !height) return;
+
+  if (instant) {
+    brandSlidingIndicator.style.transition = "none";
+  }
+  brandSlidingIndicator.style.top = `${top}px`;
+  brandSlidingIndicator.style.height = `${height}px`;
+  brandSlidingIndicator.style.width = `${width}px`;
+  brandSlidingIndicator.style.transform = `translateX(${left}px)`;
+
+  if (instant) {
+    void brandSlidingIndicator.offsetWidth;
+    brandSlidingIndicator.style.transition = "";
+  } else if (typeof brandFilterBar.scrollTo === "function") {
+    const scrollTarget = left - (brandFilterBar.clientWidth / 2) + (width / 2);
+    brandFilterBar.scrollTo({
+      left: Math.max(0, scrollTarget),
+      behavior: "smooth"
+    });
+  }
+}
+
+function setActiveBrand(brandValue, { instant = false } = {}) {
   activeBrand = brandValue;
+  let activeBtn = null;
   brandFilterButtons.forEach((button) => {
     const isActive = button.dataset.brand === brandValue;
-    button.classList.toggle("is-active", isActive);
+    button.classList.toggle("active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
+    if (isActive) activeBtn = button;
   });
+  if (activeBtn) {
+    moveBrandIndicator(activeBtn, instant);
+  }
 }
 
 const activeCategory = "all";
@@ -601,7 +644,7 @@ function createMenuProductRow(product) {
   return row;
 }
 
-function updateFilterCounts() {
+function renderBrandFilters() {
   const brandCounts = new Map();
   const otherBrandBaseIds = new Set();
   const allBaseIds = new Set();
@@ -620,7 +663,7 @@ function updateFilterCounts() {
 
   brandFilterButtons.forEach((button) => {
     const brand = button.dataset.brand;
-    const baseLabel = button.dataset.label || button.textContent.trim();
+    const baseLabel = button.dataset.label || button.textContent.replace(/\s*\(\d+\)$/, "").trim();
     button.dataset.label = baseLabel;
     let count = 0;
     if (brand === "all") {
@@ -632,6 +675,12 @@ function updateFilterCounts() {
     }
     button.textContent = `${baseLabel} (${count})`;
   });
+
+  moveBrandIndicator(getActiveBrandButton(), true);
+}
+
+function updateFilterCounts() {
+  renderBrandFilters();
 }
 
 function renderMenu() {
@@ -1160,6 +1209,16 @@ brandFilterButtons.forEach((button) => {
   });
 });
 
+window.addEventListener("resize", () => {
+  moveBrandIndicator(getActiveBrandButton(), true);
+});
+
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    moveBrandIndicator(getActiveBrandButton(), true);
+  });
+}
+
 let lastFocusedThumb = null;
 
 function openImageLightbox(thumbImg, triggerButton) {
@@ -1349,9 +1408,10 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
 });
 
 configureShopContact();
-updateFilterCounts();
+renderBrandFilters();
 renderMenu();
 renderCart();
+requestAnimationFrame(() => moveBrandIndicator(getActiveBrandButton(), true));
 
 if (headerSearchButton && menuSearchInput) {
   headerSearchButton.addEventListener("click", () => {
