@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
   measurementId: "G-FX9249DCR3"
 };
 
-const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v1";
+const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v2";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
@@ -22,6 +22,7 @@ const DEFAULT_SHOP_HOURS = Object.freeze({
 });
 
 const filterButtons = document.querySelectorAll(".filter-button");
+const brandFilterButtons = document.querySelectorAll(".brand-filter-button");
 const menuSearchInput = document.querySelector("#menu-search-input");
 const voiceSearchButton = document.querySelector("#voice-search-button");
 const menuGrid = document.querySelector("#menu-grid");
@@ -172,6 +173,27 @@ const SEARCH_SYNONYMS = {
   "dedhia": "dedhia",
   "dedhiya": "dedhia",
   "देधिया": "dedhia",
+  "shreya": "shreya",
+  "श्रेया": "shreya",
+  "gajraj": "gajraj",
+  "गजराज": "gajraj",
+  "rasoi": "rasoi",
+  "रसोई": "rasoi",
+  "kokum": "kokum",
+  "कोकम": "kokum",
+  "kokani": "kokani",
+  "कोकणी": "kokani",
+  "papad": "papad",
+  "पापड": "papad",
+  "kairi": "kairi",
+  "कैरी": "kairi",
+  "khajur": "khajur",
+  "खजूर": "khajur",
+  "mtr": "mtr",
+  "syrup": "syrup",
+  "सरबत": "syrup",
+  "gift": "gift",
+  "गिफ्ट": "gift",
   "मसाला": "masala",
   "मसाले": "masala",
   "masale": "masala"
@@ -220,9 +242,12 @@ function formatPriceLabel(price) {
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
   const category = raw.category || "other";
-  const unit = String(raw.unit || raw.packSize || raw.size || "").trim() || "पॅक आकार पुष्टी बाकी";
+  const unit = String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard";
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
+  const brand = raw.brand ? String(raw.brand).trim() : "Sawai";
+  const resolvedPrice = parseOptionalPrice(raw.price !== undefined ? raw.price : raw.mrp);
+  const resolvedMrp = parseOptionalPrice(raw.mrp !== undefined ? raw.mrp : raw.price);
   const menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
     ? window.getMenuSectionId(raw.baseId, category)
     : "other");
@@ -230,13 +255,16 @@ function normalizeCatalogProduct(raw, fallbackId) {
   return {
     id,
     baseId: String(raw.baseId),
+    brand,
     name: String(raw.name),
     englishName: raw.englishName ? String(raw.englishName) : "",
     category,
     menuSection,
-    image: raw.image ? String(raw.image) : "assets/product-placeholder.svg",
+    image: raw.image ? String(raw.image) : "assets/sawai-logo.png",
     description: raw.description ? String(raw.description) : (descriptions[category] || ""),
-    price: parseOptionalPrice(raw.price),
+    price: resolvedPrice,
+    mrp: resolvedMrp,
+    size: String(raw.size || unit),
     unit,
     available: raw.available === false ? false : (raw.available === true ? true : null),
     sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : Number.MAX_SAFE_INTEGER
@@ -259,12 +287,24 @@ function loadInitialCatalog() {
   return window.SAWAI_PRODUCTS.map((item, index) => ({ ...item, sortOrder: index }));
 }
 
+const PRIMARY_BRAND_FILTERS = new Set(["Sawai", "Shreya", "Sohum", "Gajraj", "Rasoi"]);
+
+function matchesBrandFilter(product, brandValue) {
+  if (!brandValue || brandValue === "all") return true;
+  const productBrand = product.brand || "Sawai";
+  if (brandValue === "other") {
+    return !PRIMARY_BRAND_FILTERS.has(productBrand);
+  }
+  return productBrand === brandValue;
+}
+
 function rebuildCatalogIndexes(nextProducts) {
   products = nextProducts;
   productById = new Map(products.map((product) => [product.id, product]));
   productSearchIndex.clear();
   products.forEach((product) => {
     const rawFields = [
+      product.brand,
       product.name,
       product.englishName,
       product.baseId.replace(/-/g, " "),
@@ -292,7 +332,17 @@ function setActiveFilter(filterValue) {
   });
 }
 
+function setActiveBrand(brandValue) {
+  activeBrand = brandValue;
+  brandFilterButtons.forEach((button) => {
+    const isActive = button.dataset.brand === brandValue;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
 let activeFilter = "all";
+let activeBrand = "all";
 let searchQuery = "";
 let cart = loadCart();
 
@@ -457,12 +507,12 @@ function createMenuProductRow(product) {
   thumbButton.setAttribute("aria-label", `View ${product.name} image`);
 
   const thumbImg = makeElement("img", "menu-product-thumb");
-  thumbImg.src = product.image || "assets/product-placeholder.svg";
+  thumbImg.src = product.image || "assets/sawai-logo.png";
   thumbImg.alt = product.name;
   thumbImg.loading = "lazy";
   thumbImg.onerror = () => {
     thumbImg.onerror = null;
-    thumbImg.src = "assets/product-placeholder.svg";
+    thumbImg.src = "assets/sawai-logo.png";
   };
   thumbButton.append(thumbImg);
 
@@ -563,6 +613,8 @@ function createMenuProductRow(product) {
 
 function updateFilterCounts() {
   const categoryCounts = new Map();
+  const brandCounts = new Map();
+  const otherBrandBaseIds = new Set();
   const allBaseIds = new Set();
 
   products.forEach((product) => {
@@ -571,6 +623,15 @@ function updateFilterCounts() {
       categoryCounts.set(product.category, new Set());
     }
     categoryCounts.get(product.category).add(product.baseId);
+
+    const productBrand = product.brand || "Sawai";
+    if (!brandCounts.has(productBrand)) {
+      brandCounts.set(productBrand, new Set());
+    }
+    brandCounts.get(productBrand).add(product.baseId);
+    if (!PRIMARY_BRAND_FILTERS.has(productBrand)) {
+      otherBrandBaseIds.add(product.baseId);
+    }
   });
 
   filterButtons.forEach((button) => {
@@ -582,6 +643,21 @@ function updateFilterCounts() {
       : (categoryCounts.get(filter) ? categoryCounts.get(filter).size : 0);
     button.textContent = `${baseLabel} (${count})`;
   });
+
+  brandFilterButtons.forEach((button) => {
+    const brand = button.dataset.brand;
+    const baseLabel = button.dataset.label || button.textContent.trim();
+    button.dataset.label = baseLabel;
+    let count = 0;
+    if (brand === "all") {
+      count = allBaseIds.size;
+    } else if (brand === "other") {
+      count = otherBrandBaseIds.size;
+    } else {
+      count = brandCounts.get(brand) ? brandCounts.get(brand).size : 0;
+    }
+    button.textContent = `${baseLabel} (${count})`;
+  });
 }
 
 function renderMenu() {
@@ -589,6 +665,7 @@ function renderMenu() {
   const visibleProducts = products.filter((product) => {
     const matchesCategory = activeFilter === "all" || product.category === activeFilter;
     if (!matchesCategory) return false;
+    if (!matchesBrandFilter(product, activeBrand)) return false;
     return productMatchesTokens(product, queryTokens);
   });
   const groupedProducts = new Map();
@@ -597,11 +674,12 @@ function renderMenu() {
     if (!groupedProducts.has(product.baseId)) {
       groupedProducts.set(product.baseId, {
         baseId: product.baseId,
+        brand: product.brand || "Sawai",
         name: product.name,
         englishName: product.englishName,
         category: product.category,
         menuSection: product.menuSection,
-        image: product.image || "assets/product-placeholder.svg",
+        image: product.image || "assets/sawai-logo.png",
         description: product.description,
         variants: []
       });
@@ -1051,8 +1129,9 @@ function setupVoiceSearch() {
       return;
     }
 
-    if (activeFilter !== "all") {
+    if (activeFilter !== "all" || activeBrand !== "all") {
       setActiveFilter("all");
+      setActiveBrand("all");
       renderMenu();
     }
 
@@ -1104,6 +1183,13 @@ setupVoiceSearch();
 filterButtons.forEach((button) => {
   button.addEventListener("click", () => {
     setActiveFilter(button.dataset.filter);
+    renderMenu();
+  });
+});
+
+brandFilterButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    setActiveBrand(button.dataset.brand);
     renderMenu();
   });
 });
@@ -1681,7 +1767,7 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     ownerProdEnglish.value = primary.englishName || "";
     ownerProdCategory.value = primary.category || "basic";
     ownerProdImage.value = primary.image || "";
-    updateOwnerImagePreview(primary.image || "assets/product-placeholder.svg");
+    updateOwnerImagePreview(primary.image || "assets/sawai-logo.png");
     ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
 
     matchingVariants.forEach((variant) => {
@@ -1762,24 +1848,57 @@ async function deleteOwnerProduct(baseId) {
 async function seedInitialCatalogToFirestore() {
   if (!firestoreDb) return;
   try {
-    const existing = await firestoreDb.collection("products").limit(1).get();
-    if (!existing.empty && !window.confirm("Firestore already has products. Overwrite/update with the initial catalog?")) {
+    const collectionRef = firestoreDb.collection("products");
+    const existingSnapshot = await collectionRef.get();
+    if (!existingSnapshot.empty && !window.confirm("Sync the 110-product (156 MRP item) catalog to Firestore? Any outdated items not in the new MRP catalog will be removed.")) {
       return;
     }
-    const items = window.SAWAI_PRODUCTS;
+
+    const items = window.SAWAI_PRODUCTS || [];
+    const targetIds = new Set(items.map((item) => item.id));
+    const operations = [];
+
+    existingSnapshot.forEach((doc) => {
+      if (!targetIds.has(doc.id)) {
+        operations.push({ type: "delete", ref: doc.ref });
+      }
+    });
+
+    items.forEach((item, index) => {
+      operations.push({
+        type: "set",
+        ref: collectionRef.doc(item.id),
+        data: { ...item, sortOrder: index }
+      });
+    });
+
     const chunkSize = 400;
-    for (let i = 0; i < items.length; i += chunkSize) {
+    for (let i = 0; i < operations.length; i += chunkSize) {
       const batch = firestoreDb.batch();
-      items.slice(i, i + chunkSize).forEach((item, offset) => {
-        const ref = firestoreDb.collection("products").doc(item.id);
-        batch.set(ref, { ...item, sortOrder: i + offset });
+      operations.slice(i, i + chunkSize).forEach((op) => {
+        if (op.type === "delete") {
+          batch.delete(op.ref);
+        } else {
+          batch.set(op.ref, op.data);
+        }
       });
       await batch.commit();
     }
-    showMenuStatus("Initial catalog uploaded to Firestore.");
+
+    const syncedProducts = items
+      .map((item, index) => normalizeCatalogProduct({ ...item, sortOrder: index }, item.id))
+      .filter(Boolean);
+    try {
+      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(syncedProducts));
+    } catch (cacheError) {
+      console.warn("Could not cache synced catalog.", cacheError);
+    }
+    applyCatalogUpdate(syncedProducts);
+    showStoreToast("✅ 110 products (156 MRP items) synced live!");
+    showMenuStatus("✅ 110 products (156 MRP items) synced live!");
   } catch (error) {
-    console.error("Failed to upload initial catalog.", error);
-    showMenuStatus("Failed to upload initial catalog. Check Firestore rules.");
+    console.error("Failed to sync catalog to Firestore.", error);
+    showMenuStatus("Failed to sync catalog to Firestore. Check Firestore rules.");
   }
 }
 
@@ -2409,7 +2528,7 @@ function initFirebaseStorefront() {
       const name = ownerProdName.value.trim();
       const englishName = ownerProdEnglish.value.trim();
       const category = ownerProdCategory.value;
-      const image = ownerProdImage.value.trim() || "assets/product-placeholder.svg";
+      const image = ownerProdImage.value.trim() || "assets/sawai-logo.png";
       const available = ownerProdAvailable.checked;
       const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
 
@@ -2459,6 +2578,7 @@ function initFirebaseStorefront() {
             ? window.getMenuSectionId(baseId, category)
             : "other";
           const matching = products.filter((item) => item.baseId === baseId);
+          const brand = (matching[0] && matching[0].brand) || "Sawai";
           const keptIds = new Set(sizeRows.map((row) => row.variantId).filter(Boolean));
           const takenIds = new Set(products.map((item) => item.id));
           const numericSorts = matching.map((item) => item.sortOrder).filter(Number.isFinite);
@@ -2474,13 +2594,16 @@ function initFirebaseStorefront() {
             const sortOrder = baseSortOrder + index * 0.001;
             const payload = {
               baseId,
+              brand,
               name,
               englishName,
               category,
               menuSection,
               image,
               available,
+              size: row.unit,
               unit: row.unit,
+              mrp: row.price,
               price: row.price,
               sortOrder,
               description: descriptions[category] || (matching[0] && matching[0].description) || ""
@@ -2509,13 +2632,16 @@ function initFirebaseStorefront() {
             batch.set(collectionRef.doc(newId), {
               id: newId,
               baseId,
+              brand: "Sawai",
               name,
               englishName,
               category,
               menuSection,
               image,
               description: descriptions[category] || "सवाई मेनूमधील उत्पादन.",
+              mrp: row.price,
               price: row.price,
+              size: row.unit,
               unit: row.unit,
               available,
               sortOrder: baseSortOrder + index * 0.001
@@ -2549,7 +2675,7 @@ function initFirebaseStorefront() {
     (snapshot) => {
       if (snapshot.empty) {
         if (isOwnerMode) {
-          showMenuStatus("Firestore catalog is empty — click Upload Initial Catalog to publish products.");
+          showMenuStatus("Firestore catalog is empty — click 🔄 Sync Catalog to Firestore to publish products.");
         }
         return;
       }

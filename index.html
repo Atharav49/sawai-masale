@@ -30,7 +30,7 @@
       <button type="button" id="owner-edit-note-btn" class="owner-toolbar-btn">~Edit Note~</button>
       <button type="button" id="owner-report-btn" class="owner-toolbar-btn">📊 Store Report</button>
       <button type="button" id="install-app-btn" class="owner-toolbar-btn" hidden>📲 Install App</button>
-      <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">Upload Initial Catalog</button>
+      <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">🔄 Sync Catalog to Firestore</button>
       <button type="button" id="owner-logout-btn" class="owner-toolbar-btn owner-toolbar-btn--danger">Logout</button>
     </div>
   </div>
@@ -129,219 +129,21 @@
           <button class="filter-button" type="button" data-filter="kitchen" aria-pressed="false">Chutneys & Ingredients</button>
           <button class="filter-button" type="button" data-filter="other" aria-pressed="false">Other Products</button>
         </div>
+        <div class="brand-filter-list" role="group" aria-label="Filter by brand">
+          <button class="brand-filter-button is-active" type="button" data-brand="all" aria-pressed="true">All Brands</button>
+          <button class="brand-filter-button" type="button" data-brand="Sawai" aria-pressed="false">Sawai</button>
+          <button class="brand-filter-button" type="button" data-brand="Shreya" aria-pressed="false">Shreya</button>
+          <button class="brand-filter-button" type="button" data-brand="Sohum" aria-pressed="false">Sohum</button>
+          <button class="brand-filter-button" type="button" data-brand="Gajraj" aria-pressed="false">Gajraj</button>
+          <button class="brand-filter-button" type="button" data-brand="Rasoi" aria-pressed="false">Rasoi</button>
+          <button class="brand-filter-button" type="button" data-brand="other" aria-pressed="false">Other Brands</button>
+        </div>
       </div>
 
       <p class="results-message" id="results-message" aria-live="polite"></p>
       <p class="menu-status" id="menu-status" role="status" hidden></p>
 
-      <div class="menu-grid" id="menu-grid">
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०१</span><h3>प्रीमियम मसाले</h3></div>
-          <ul>
-            <li><span>सवाई प्रीमियम चटपट मसाला</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई प्रीमियम कांदा लसूण मसाला</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई प्रीमियम मिरची पावडर</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई प्रीमियम हळद पावडर</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई प्रीमियम गोडा मसाला</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई संडे स्पेशल गरम मसाला</span><small>500gm · 200gm</small></li>
-            <li><span>सवाई प्रीमियम धने पावडर</span><small>200gm</small></li>
-            <li><span>सवाई प्रीमियम काळा मसाला</span><small>200gm</small></li>
-            <li><span>जीरे पावडर</span><small>100gm</small></li>
-            <li><span>जीरे</span><small>100gm</small></li>
-            <li><span>मोहरी</span><small>100gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०२</span><h3>कोल्हापुरी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई कोल्हापूरी मटण रस्सा मसाला</span><small>500gm · 200gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी चिकन रस्सा मसाला</span><small>500gm · 200gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी मिसळ मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी मटण सुक्का मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी चिकन सुक्का मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी मटण बिर्याणी मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी चिकन बिर्याणी मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी भरली वांगी मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई कोल्हापूरी अख्खा मसूर मसाला</span><small>25gm</small></li>
-            <li><span>सवाई कोल्हापूरी अंडा रस्सा मसाला</span><small>25gm</small></li>
-            <li><span>सवाई कोल्हापूरी पांढरा रस्सा मसाला</span><small>25gm</small></li>
-            <li><span>सवाई कोल्हापूरी तांबडा रस्सा मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०३</span><h3>मालवणी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई मालवणी फिश रस्सा मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई मालवणी फिश फ्राय मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई मालवणी चिकन रस्सा मसाला</span><small>500gm · 25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०४</span><h3>खान्देशी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई खान्देशी शेवभाजी मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई खान्देशी मटण रस्सा मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई खान्देशी चिकन रस्सा मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०५</span><h3>सावजी व वऱ्हाडी</h3></div>
-          <ul>
-            <li><span>सवाई सावजी मटण रस्सा मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई सावजी चिकन रस्सा मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई वर्हाडी मटण रस्सा</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई वर्हाडी चिकन रस्सा मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०६</span><h3>मुंबई मसाले</h3></div>
-          <ul>
-            <li><span>सवाई मुंबई पावभाजी मसाला</span><small>500gm · 25gm</small></li>
-            <li><span>सवाई मुंबई कोळंबी रस्सा मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०७</span><h3>धनगरी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई धनगरी मटण कालवण मसाला</span><small>500gm · 25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०८</span><h3>पुणेरी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई पुणेरी मिसळ मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">०९</span><h3>नाशिक मसाले</h3></div>
-          <ul>
-            <li><span>सवाई नाशिक मिसळ मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">१०</span><h3>आगरी मसाले</h3></div>
-          <ul>
-            <li><span>सवाई आगरी मटण रस्सा मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">११</span><h3>व्हेज मसाले</h3></div>
-          <ul>
-            <li><span>सवाई व्हेज बिर्याणी मसाला</span><small>25gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="spices">
-          <div class="card-heading"><span class="card-index">१२</span><h3>वाटण</h3></div>
-          <ul>
-            <li><span>सवाई महाराष्ट्रीयन लाल वाटण</span><small>50gm</small></li>
-            <li><span>सवाई महाराष्ट्रीयन काळं वाटण</span><small>50gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="sides">
-          <div class="card-heading"><span class="card-index">१३</span><h3>चटणी व ठेचा</h3><span class="card-size">100gm</span></div>
-          <ul>
-            <li><span>सवाई लसूण चटणी</span></li>
-            <li><span>सवाई शेंगदाणा चटणी</span></li>
-            <li><span>सवाई कढीपत्ता चटणी</span></li>
-            <li><span>सवाई कारळं चटणी</span></li>
-            <li><span>सवाई जवस चटणी</span></li>
-            <li><span>सवाई कोल्हापूरी ठेचा</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="sides">
-          <div class="card-heading"><span class="card-index">१४</span><h3>लोणची</h3></div>
-          <ul>
-            <li><span>सवाई आंबा लोणचे</span><small>1Kg · 500gm · 350gm · 200gm</small></li>
-            <li><span>सवाई गोड आंबा लोणचे</span><small>500gm · 350gm · 200gm</small></li>
-            <li><span>सवाई लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
-            <li><span>सवाई गोड लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
-            <li><span>सवाई मिरची लिंबू लोणचे</span><small>500gm · 350gm · 200gm</small></li>
-            <li><span>सवाई हिरवी मिरची लोणचे</span><small>200gm</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="sides">
-          <div class="card-heading"><span class="card-index">१५</span><h3>उडीद पापड</h3></div>
-          <ul>
-            <li><span>सवाई लसूण मिरची उडीद पापड</span></li>
-            <li><span>सवाई काळीमीरी उडीद पापड</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card gift-card" data-group="sides">
-          <div class="card-heading"><span class="card-index">१६</span><h3>सवाई गिफ्ट बॉक्स</h3></div>
-          <ul>
-            <li><span>सवाई Veg Gift box</span><small>Small · Big</small></li>
-            <li><span>सवाई Non Veg Gift box</span><small>Small · Big</small></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">१७</span><h3>सोहम</h3></div>
-          <ul>
-            <li><span>थालीपीठ भाजणी</span></li><li><span>उपवास भाजणी</span></li>
-            <li><span>घावण पीठ</span></li><li><span>घारगे पीठ</span></li>
-            <li><span>सुवासिक मोदक पीठ</span></li><li><span>सातू पीठ</span></li>
-            <li><span>कुळीथ पीठ</span></li><li><span>नाचणी पीठ</span></li>
-            <li><span>ज्वारी पीठ</span></li><li><span>बाजरी पीठ</span></li>
-            <li><span>नाचणी सत्त्व</span></li><li><span>खारीक पावडर</span></li>
-            <li><span>मेतकूट</span></li><li><span>सांडगी मिरची</span></li>
-            <li><span>पोहा मिरगुंड</span></li><li><span>बटाटा मिरगुंड</span></li>
-            <li><span>नाचणी मिरगुंड</span></li><li><span>नाचणी पापड</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">१८</span><h3>श्रेया</h3></div>
-          <ul>
-            <li><span>हिरवा ठेचा</span></li><li><span>आवळा लोणचे</span></li>
-            <li><span>लसूण लोणचे</span></li><li><span>हळद लोणचे</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">१९</span><h3>गजराज</h3></div>
-          <ul>
-            <li><span>बाजार आमटी</span></li><li><span>गुलाब जामुन</span></li>
-            <li><span>काश्मिरी मिरची पावडर</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">२०</span><h3>रसोई मॅजिक</h3></div>
-          <ul>
-            <li><span>पनीर टिक्का</span></li><li><span>पनीर बटर</span></li><li><span>मटर पनीर</span></li>
-          </ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">२१</span><h3>कोकण वसुधा</h3></div>
-          <ul><li><span>कोकम सरबत</span></li><li><span>कोकम आगळ</span></li></ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">२२</span><h3>कोकणी</h3></div>
-          <ul><li><span>आंबोळी पीठ</span></li><li><span>वडे पीठ</span></li></ul>
-        </article>
-
-        <article class="menu-card" data-group="brands">
-          <div class="card-heading"><span class="card-index">२३</span><h3>देढिया</h3></div>
-          <ul><li><span>हिंग पावडर</span></li></ul>
-        </article>
-      </div>
+      <div class="menu-grid" id="menu-grid"></div>
       <p class="empty-message" id="empty-message" hidden>No products found. Try another search.</p>
     </section>
 

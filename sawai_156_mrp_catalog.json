@@ -1,0 +1,1552 @@
+[
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Jeera",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 61,
+        "price": 61
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Jeera Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 63,
+        "price": 63
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Mohari",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 25,
+        "price": 25
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Chilli Lime",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM Jar",
+        "mrp": 70,
+        "price": 70
+      },
+      {
+        "size": "350 GM Jar",
+        "mrp": 120,
+        "price": 120
+      },
+      {
+        "size": "500 GM Jar",
+        "mrp": 150,
+        "price": 150
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Green Chilli",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 70,
+        "price": 70
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Lime",
+    "available": true,
+    "variants": [
+      {
+        "size": "350 GM Jar",
+        "mrp": 120,
+        "price": 120
+      },
+      {
+        "size": "200 GM Jar",
+        "mrp": 70,
+        "price": 70
+      },
+      {
+        "size": "500 GM Jar",
+        "mrp": 150,
+        "price": 150
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Mango",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM Jar",
+        "mrp": 70,
+        "price": 70
+      },
+      {
+        "size": "350 GM Jar",
+        "mrp": 100,
+        "price": 100
+      },
+      {
+        "size": "500 GM Jar",
+        "mrp": 150,
+        "price": 150
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Mango Sp",
+    "available": true,
+    "variants": [
+      {
+        "size": "1 KG Jar",
+        "mrp": 300,
+        "price": 300
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Sweet Lime",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM Jar",
+        "mrp": 75,
+        "price": 75
+      },
+      {
+        "size": "350 GM Jar",
+        "mrp": 125,
+        "price": 125
+      },
+      {
+        "size": "500 GM Jar",
+        "mrp": 160,
+        "price": 160
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Pickle Sweet Mango",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM Jar",
+        "mrp": 75,
+        "price": 75
+      },
+      {
+        "size": "350 GM Jar",
+        "mrp": 125,
+        "price": 125
+      },
+      {
+        "size": "500 GM Jar",
+        "mrp": 150,
+        "price": 150
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Agri Mutton Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Dhangari Mutton Kalwan Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 473,
+        "price": 473
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Gift Box Non Veg Large",
+    "available": true,
+    "variants": [
+      {
+        "size": "Standard",
+        "mrp": 549,
+        "price": 549
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Gift Box Non Veg Small",
+    "available": true,
+    "variants": [
+      {
+        "size": "Standard",
+        "mrp": 349,
+        "price": 349
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Gift Box Veg Large",
+    "available": true,
+    "variants": [
+      {
+        "size": "Standard",
+        "mrp": 549,
+        "price": 549
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Gift Box Veg Small",
+    "available": true,
+    "variants": [
+      {
+        "size": "Standard",
+        "mrp": 349,
+        "price": 349
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Khandeshi Chicken Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Khandeshi Mutton Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 473,
+        "price": 473
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Khandeshi Shev Bhaji Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Akkha Masoor Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Andda Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Bharli Wangi Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Chicken Biryani Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 600,
+        "price": 600
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Chicken Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 200,
+        "price": 200
+      },
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 500,
+        "price": 500
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Chicken Sukka Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 420,
+        "price": 420
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Misal Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 360,
+        "price": 360
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Mutton Biryani Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 600,
+        "price": 600
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Mutton Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 500,
+        "price": 500
+      },
+      {
+        "size": "200 GM",
+        "mrp": 200,
+        "price": 200
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Mutton Sukka Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 473,
+        "price": 473
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Pandhara Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "30 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Kolhapuri Tambada Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Malvani Chicken Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 640,
+        "price": 640
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Malvani Fish Fry Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 573,
+        "price": 573
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Malvani Fish Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 420,
+        "price": 420
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Mumbai Kolambi Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Mumbai Pavbhaji Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 510,
+        "price": 510
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Nashik Misal Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Puneri Misal Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Saoji Chicken Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500GM",
+        "mrp": 450,
+        "price": 450
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Saoji Mutton Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 473,
+        "price": 473
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Varhadi Chicken Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Varhadi Mutton Rassa Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500GM",
+        "mrp": 420,
+        "price": 420
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Veg Biryani Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "25 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Thecha Kolhapuri",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 40,
+        "price": 40
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Maharashtrian Kal Watan",
+    "available": true,
+    "variants": [
+      {
+        "size": "50 GM",
+        "mrp": 25,
+        "price": 25
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Maharashtrian Lal Watan",
+    "available": true,
+    "variants": [
+      {
+        "size": "50 GM",
+        "mrp": 25,
+        "price": 25
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Mango Pickle Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 81,
+        "price": 81
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Chatpat Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 93,
+        "price": 93
+      },
+      {
+        "size": "50 GM",
+        "mrp": 27,
+        "price": 27
+      },
+      {
+        "size": "500 GM",
+        "mrp": 227,
+        "price": 227
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Goda Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "200GM",
+        "mrp": 112,
+        "price": 112
+      },
+      {
+        "size": "500 GM",
+        "mrp": 272,
+        "price": 272
+      },
+      {
+        "size": "50GM",
+        "mrp": 27,
+        "price": 27
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Kala Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 180,
+        "price": 180
+      },
+      {
+        "size": "50 GM",
+        "mrp": 47,
+        "price": 47
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Kanda Lasun Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "200GM",
+        "mrp": 93,
+        "price": 93
+      },
+      {
+        "size": "500GM",
+        "mrp": 228,
+        "price": 228
+      },
+      {
+        "size": "50GM",
+        "mrp": 28,
+        "price": 28
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Sunday Garam Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 68,
+        "price": 68
+      },
+      {
+        "size": "200 GM",
+        "mrp": 129,
+        "price": 129
+      },
+      {
+        "size": "500 GM",
+        "mrp": 310,
+        "price": 310
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Chutney Groundnut",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 55,
+        "price": 55
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Chutney Javas",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 50,
+        "price": 50
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Chutney Kadipatta",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 50,
+        "price": 50
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Chutney Karala",
+    "available": true,
+    "variants": [
+      {
+        "size": "100GM",
+        "mrp": 50,
+        "price": 50
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Chutney Khobara Lasun",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 60,
+        "price": 60
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Chilli Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 128,
+        "price": 128
+      },
+      {
+        "size": "50 GM",
+        "mrp": 35,
+        "price": 35
+      },
+      {
+        "size": "500 GM",
+        "mrp": 313,
+        "price": 313
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Dhana Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 125,
+        "price": 125
+      },
+      {
+        "size": "50 GM",
+        "mrp": 32,
+        "price": 32
+      }
+    ]
+  },
+  {
+    "brand": "Sawai",
+    "englishName": "Sawai Premium Halad Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 127,
+        "price": 127
+      },
+      {
+        "size": "50 GM",
+        "mrp": 34,
+        "price": 34
+      },
+      {
+        "size": "500 GM",
+        "mrp": 314,
+        "price": 314
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Anarase Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 125,
+        "price": 125
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Besan Ladoo Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 200,
+        "price": 200
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Chakali Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 180,
+        "price": 180
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Green Chilli Kharda",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 30,
+        "price": 30
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Karanji Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 190,
+        "price": 190
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Pickle Awala",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 30,
+        "price": 30
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Pickle Garlic",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 35,
+        "price": 35
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Pickle Halad",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 30,
+        "price": 30
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Pickle Karla",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 30,
+        "price": 30
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Pickle Karwand",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 30,
+        "price": 30
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Shankar Pali Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 120,
+        "price": 120
+      }
+    ]
+  },
+  {
+    "brand": "Shreya",
+    "englishName": "Shreya Shev Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 180,
+        "price": 180
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Batata Mirgund",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 80,
+        "price": 80
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Bhopla Gharge Flour",
+    "available": true,
+    "variants": [
+      {
+        "size": "250 GM",
+        "mrp": 120,
+        "price": 120
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Gahu Satva",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 110,
+        "price": 110
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Ghavan Flour",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 140,
+        "price": 140
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Kharik Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "250 GM",
+        "mrp": 175,
+        "price": 175
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Kulith Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 65,
+        "price": 65
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Metkut",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 40,
+        "price": 40
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Nachani Papad",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 55,
+        "price": 55
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Nachani Satva W",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 80,
+        "price": 80
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Poha Mirgund",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 70,
+        "price": 70
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Rajgira Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 65,
+        "price": 65
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Sandgi Mirchi",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 100,
+        "price": 100
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Sattu Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 60,
+        "price": 60
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Shingada Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 110,
+        "price": 110
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Suvasik Modak Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 120,
+        "price": 120
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Thalipeeth Flour",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 140,
+        "price": 140
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Upwas Dosa",
+    "available": true,
+    "variants": [
+      {
+        "size": "250 GM",
+        "mrp": 90,
+        "price": 90
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Upwas Flour",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 185,
+        "price": 185
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Upwas Idli",
+    "available": true,
+    "variants": [
+      {
+        "size": "250 GM",
+        "mrp": 90,
+        "price": 90
+      }
+    ]
+  },
+  {
+    "brand": "Sohum",
+    "englishName": "Sohum Warai Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 75,
+        "price": 75
+      }
+    ]
+  },
+  {
+    "brand": "Gajraj",
+    "englishName": "Gajraj Bazaar Aamti",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 90,
+        "price": 90
+      }
+    ]
+  },
+  {
+    "brand": "Gajraj",
+    "englishName": "Gajraj Gulab Jamun Mix",
+    "available": true,
+    "variants": [
+      {
+        "size": "200GM",
+        "mrp": 100,
+        "price": 100
+      }
+    ]
+  },
+  {
+    "brand": "Gajraj",
+    "englishName": "Gajraj Tarrilal Chilli Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 150,
+        "price": 150
+      },
+      {
+        "size": "200 GM",
+        "mrp": 300,
+        "price": 300
+      }
+    ]
+  },
+  {
+    "brand": "Rasoi",
+    "englishName": "Rasoi Mutter Paneer Mix",
+    "available": true,
+    "variants": [
+      {
+        "size": "45 GM",
+        "mrp": 52,
+        "price": 52
+      }
+    ]
+  },
+  {
+    "brand": "Rasoi",
+    "englishName": "Rasoi Paneer Butter Masala",
+    "available": true,
+    "variants": [
+      {
+        "size": "45 GM",
+        "mrp": 52,
+        "price": 52
+      }
+    ]
+  },
+  {
+    "brand": "Rasoi",
+    "englishName": "Rasoi Paneer Tikka Mix",
+    "available": true,
+    "variants": [
+      {
+        "size": "45 GM",
+        "mrp": 52,
+        "price": 52
+      }
+    ]
+  },
+  {
+    "brand": "Assal Kokani",
+    "englishName": "Assal Kokani Amboli Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 170,
+        "price": 170
+      }
+    ]
+  },
+  {
+    "brand": "Assal Kokani",
+    "englishName": "Assal Kokani Vade Pith",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM",
+        "mrp": 170,
+        "price": 170
+      }
+    ]
+  },
+  {
+    "brand": "Dedhia",
+    "englishName": "Dedhia Hing Powder Brown",
+    "available": true,
+    "variants": [
+      {
+        "size": "50 GM",
+        "mrp": 90,
+        "price": 90
+      }
+    ]
+  },
+  {
+    "brand": "Kairi",
+    "englishName": "Kairi Panhe",
+    "available": true,
+    "variants": [
+      {
+        "size": "1 Ltr.",
+        "mrp": 180,
+        "price": 180
+      }
+    ]
+  },
+  {
+    "brand": "Kairi",
+    "englishName": "Kairi Panhe 500 ML.",
+    "available": true,
+    "variants": [
+      {
+        "size": "Standard",
+        "mrp": 110,
+        "price": 110
+      }
+    ]
+  },
+  {
+    "brand": "Khajur",
+    "englishName": "Khajur Black",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 GM Crown Buman",
+        "mrp": 155,
+        "price": 155
+      }
+    ]
+  },
+  {
+    "brand": "Kokum",
+    "englishName": "Kokum Agal",
+    "available": true,
+    "variants": [
+      {
+        "size": "500 ML",
+        "mrp": 110,
+        "price": 110
+      },
+      {
+        "size": "1 Ltr",
+        "mrp": 180,
+        "price": 180
+      }
+    ]
+  },
+  {
+    "brand": "MTR",
+    "englishName": "MTR Sambar Powder",
+    "available": true,
+    "variants": [
+      {
+        "size": "100 GM",
+        "mrp": 95,
+        "price": 95
+      }
+    ]
+  },
+  {
+    "brand": "Papad",
+    "englishName": "Papad Lasun",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 100,
+        "price": 100
+      }
+    ]
+  },
+  {
+    "brand": "Papad",
+    "englishName": "Papad Udid",
+    "available": true,
+    "variants": [
+      {
+        "size": "200 GM",
+        "mrp": 100,
+        "price": 100
+      }
+    ]
+  },
+  {
+    "brand": "Syrup",
+    "englishName": "Syrup Awala",
+    "available": true,
+    "variants": [
+      {
+        "size": "1 Ltr Nos",
+        "mrp": 180,
+        "price": 180
+      },
+      {
+        "size": "500 ML",
+        "mrp": 110,
+        "price": 110
+      }
+    ]
+  },
+  {
+    "brand": "Syrup",
+    "englishName": "Syrup Kokum",
+    "available": true,
+    "variants": [
+      {
+        "size": "1 Ltr",
+        "mrp": 180,
+        "price": 180
+      },
+      {
+        "size": "500 ML",
+        "mrp": 110,
+        "price": 110
+      }
+    ]
+  }
+]
