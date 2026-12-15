@@ -1346,6 +1346,7 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   transition: opacity 0.3s cubic-bezier(0.25, 1, 0.5, 1);
   pointer-events: none;
   padding: 16px;
+  cursor: zoom-out;
 }
 
 .image-zoom-overlay[hidden] {
@@ -1375,6 +1376,7 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  cursor: zoom-out;
 }
 
 .image-zoom-card img {
@@ -1392,31 +1394,6 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   color: #1c1408;
   text-align: center;
   margin-bottom: 2px;
-}
-
-.image-zoom-close-btn {
-  position: absolute;
-  top: -14px;
-  right: -14px;
-  width: 36px;
-  height: 36px;
-  background: #111111;
-  border: 2px solid #e5a93b;
-  border-radius: 50%;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 10;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.image-zoom-close-btn:hover,
-.image-zoom-close-btn:focus-visible {
-  transform: scale(1.1);
-  background: #222222;
 }
 
 @media (max-width: 1020px) {

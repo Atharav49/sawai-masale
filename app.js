@@ -53,7 +53,6 @@ const imageZoomOverlay = document.querySelector("#image-zoom-overlay");
 const imageZoomModal = document.querySelector("#image-zoom-modal");
 const imageZoomImg = document.querySelector("#image-zoom-img");
 const imageZoomTitle = document.querySelector("#image-zoom-title");
-const imageZoomCloseBtn = document.querySelector("#image-zoom-close-btn");
 const ownerToolbar = document.querySelector("#owner-toolbar");
 const ownerAddProductBtn = document.querySelector("#owner-add-product-btn");
 const ownerEditHoursBtn = document.querySelector("#owner-edit-hours-btn");
@@ -1280,8 +1279,7 @@ function openImageZoom(thumbImg, triggerButton) {
   imageZoomModal.style.transition = "";
   imageZoomModal.style.transform = "translate(0, 0) scale(1)";
   imageZoomOverlay.classList.add("active");
-
-  if (imageZoomCloseBtn) imageZoomCloseBtn.focus({ preventScroll: true });
+  imageZoomOverlay.focus({ preventScroll: true });
 }
 
 function closeImageZoom() {
@@ -1329,16 +1327,8 @@ function closeImageZoom() {
   }, 360);
 }
 
-if (imageZoomCloseBtn) {
-  imageZoomCloseBtn.addEventListener("click", closeImageZoom);
-}
-
 if (imageZoomOverlay) {
-  imageZoomOverlay.addEventListener("click", (event) => {
-    if (event.target === imageZoomOverlay) {
-      closeImageZoom();
-    }
-  });
+  imageZoomOverlay.addEventListener("click", closeImageZoom);
 }
 
 document.addEventListener("keydown", (event) => {
