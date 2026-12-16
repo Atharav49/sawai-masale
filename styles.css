@@ -1972,14 +1972,32 @@ body.is-owner-mode .site-header {
   background: #fff8e9;
 }
 .owner-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border-color: #2e603b;
   color: #245733;
   background: #e8f2e9;
+  font-weight: 600;
+}
+.owner-toggle-btn.is-partial {
+  border-color: #d49b2a;
+  color: #7c4d0c;
+  background: #fff4d6;
 }
 .owner-toggle-btn.is-unavailable {
   border-color: rgba(169, 44, 36, 0.45);
   color: var(--red);
   background: #fceceb;
+}
+.owner-toggle-chevron {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1;
+  transition: transform 0.22s ease;
+}
+.owner-toggle-btn[aria-expanded="true"] .owner-toggle-chevron {
+  transform: rotate(180deg);
 }
 .owner-delete-btn {
   border-color: rgba(169, 44, 36, 0.35);
@@ -1992,16 +2010,39 @@ body.is-owner-mode .site-header {
   border-color: var(--red);
 }
 
+.owner-variant-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease,
+    margin-top 0.22s ease;
+}
+.owner-variant-drawer.is-expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 8px;
+  pointer-events: auto;
+}
+.owner-variant-drawer-inner {
+  overflow: hidden;
+}
 .owner-variant-toggles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid #e6dcc8;
+  border-radius: 10px;
+  background: #fbf7ee;
 }
 .owner-variant-toggles-label {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   color: #6b665e;
   margin-right: 2px;
 }
@@ -2029,6 +2070,30 @@ body.is-owner-mode .site-header {
   color: var(--red);
 }
 .owner-size-pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.owner-bulk-stock-btn {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px dashed #c8b691;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #5c4a2e;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.owner-bulk-stock-btn:hover,
+.owner-bulk-stock-btn:focus-visible {
+  border-style: solid;
+  border-color: var(--gold);
+  background: #fff8e9;
+  color: #1c1408;
+}
+.owner-bulk-stock-btn:disabled {
   opacity: 0.6;
   cursor: wait;
 }

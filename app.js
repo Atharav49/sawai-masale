@@ -122,6 +122,7 @@ let products = [];
 let productById = new Map();
 const productSearchIndex = new Map();
 let isOwnerMode = false;
+let expandedOwnerSizesBaseId = null;
 let isCheckoutTransitionRunning = false;
 let firebaseAuth = null;
 let firestoreDb = null;
@@ -719,16 +720,27 @@ function createMenuProductRow(product) {
 
   row.append(summary);
   if (isOwnerMode) {
+    const allInStock = availableVariants.length === product.variants.length;
+    const isPartialStock = availableVariants.length > 0 && availableVariants.length < product.variants.length;
+    const isDrawerExpanded = expandedOwnerSizesBaseId === product.baseId;
+    const drawerId = `owner-sizes-drawer-${product.baseId}`;
+
     const ownerControls = makeElement("div", "owner-card-controls");
-    const toggleBtn = makeElement(
-      "button",
-      `owner-inline-btn owner-toggle-btn${isUnavailable ? " is-unavailable" : ""}`,
-      isUnavailable ? "Not Available" : "Available"
-    );
+    const toggleBtnClass = `owner-inline-btn owner-toggle-btn${isUnavailable ? " is-unavailable" : (isPartialStock ? " is-partial" : "")}`;
+    const toggleLabelText = isUnavailable
+      ? "Out of Stock"
+      : (isPartialStock ? "Partial Stock" : "Available");
+
+    const toggleBtn = makeElement("button", toggleBtnClass);
     toggleBtn.type = "button";
-    toggleBtn.dataset.ownerAction = "toggle-availability";
+    toggleBtn.dataset.ownerAction = "toggle-sizes-drawer";
     toggleBtn.dataset.baseId = product.baseId;
-    toggleBtn.setAttribute("aria-pressed", String(!isUnavailable));
+    toggleBtn.setAttribute("aria-expanded", String(isDrawerExpanded));
+    toggleBtn.setAttribute("aria-controls", drawerId);
+    toggleBtn.append(
+      makeElement("span", "owner-toggle-text", toggleLabelText),
+      makeElement("span", "owner-toggle-chevron", "▾")
+    );
 
     const editBtn = makeElement("button", "owner-inline-btn owner-edit-btn", "✏️ Edit");
     editBtn.type = "button";
@@ -743,6 +755,11 @@ function createMenuProductRow(product) {
     ownerControls.append(toggleBtn, editBtn, deleteBtn);
     row.append(ownerControls);
 
+    const drawer = makeElement("div", `owner-variant-drawer${isDrawerExpanded ? " is-expanded" : ""}`);
+    drawer.id = drawerId;
+    drawer.setAttribute("aria-hidden", String(!isDrawerExpanded));
+
+    const drawerInner = makeElement("div", "owner-variant-drawer-inner");
     const variantToggles = makeElement("div", "owner-variant-toggles");
     variantToggles.append(makeElement("span", "owner-variant-toggles-label", "Sizes:"));
     product.variants.forEach((variant) => {
@@ -760,7 +777,20 @@ function createMenuProductRow(product) {
         : `Mark ${variant.unit} as Available`;
       variantToggles.append(sizePill);
     });
-    row.append(variantToggles);
+
+    const bulkBtn = makeElement(
+      "button",
+      "owner-bulk-stock-btn",
+      allInStock ? "Mark All Out" : "Mark All In Stock"
+    );
+    bulkBtn.type = "button";
+    bulkBtn.dataset.ownerBulkAvailability = allInStock ? "out" : "in";
+    bulkBtn.dataset.baseId = product.baseId;
+    variantToggles.append(bulkBtn);
+
+    drawerInner.append(variantToggles);
+    drawer.append(drawerInner);
+    row.append(drawer);
   }
   row.append(picker);
 
@@ -1520,13 +1550,20 @@ menuGrid.addEventListener("click", (event) => {
     return;
   }
 
+  const bulkStockBtn = event.target.closest("button[data-owner-bulk-availability]");
+  if (bulkStockBtn && isOwnerMode) {
+    const nextAvailable = bulkStockBtn.dataset.ownerBulkAvailability === "in";
+    toggleOwnerProductAvailability(bulkStockBtn.dataset.baseId, nextAvailable, bulkStockBtn);
+    return;
+  }
+
   const ownerButton = event.target.closest("button[data-owner-action]");
   if (ownerButton && isOwnerMode) {
     const { ownerAction, baseId } = ownerButton.dataset;
     const row = ownerButton.closest(".menu-product-row");
     const selectedVariantId = row ? row.querySelector("[data-variant-select]").value : null;
-    if (ownerAction === "toggle-availability") {
-      toggleOwnerProductAvailability(baseId);
+    if (ownerAction === "toggle-sizes-drawer") {
+      toggleOwnerSizesDrawer(baseId);
     } else if (ownerAction === "edit") {
       openOwnerProductModal("edit", baseId, selectedVariantId);
     } else if (ownerAction === "delete") {
@@ -2298,10 +2335,27 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
   }
 }
 
+function toggleOwnerSizesDrawer(baseId) {
+  expandedOwnerSizesBaseId = expandedOwnerSizesBaseId === baseId ? null : baseId;
+  menuGrid.querySelectorAll(".menu-product-row").forEach((row) => {
+    const isTarget = row.dataset.baseId === expandedOwnerSizesBaseId;
+    const drawer = row.querySelector(".owner-variant-drawer");
+    const toggleBtn = row.querySelector('button[data-owner-action="toggle-sizes-drawer"]');
+    if (drawer) {
+      drawer.classList.toggle("is-expanded", isTarget);
+      drawer.setAttribute("aria-hidden", String(!isTarget));
+    }
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", String(isTarget));
+    }
+  });
+}
+
 async function toggleOwnerVariantAvailability(variantId, pillButton) {
   const variant = productById.get(variantId);
   if (!variant) return;
 
+  expandedOwnerSizesBaseId = variant.baseId;
   const nextAvailable = variant.available === false;
   if (pillButton) pillButton.disabled = true;
 
@@ -2332,12 +2386,14 @@ async function toggleOwnerVariantAvailability(variantId, pillButton) {
   }
 }
 
-async function toggleOwnerProductAvailability(baseId) {
+async function toggleOwnerProductAvailability(baseId, forcedNextAvailable = null, triggerButton = null) {
   const matching = products.filter((item) => item.baseId === baseId);
   if (matching.length === 0) return;
 
+  expandedOwnerSizesBaseId = baseId;
   const currentlyUnavailable = matching.every((item) => item.available === false);
-  const nextAvailable = currentlyUnavailable;
+  const nextAvailable = typeof forcedNextAvailable === "boolean" ? forcedNextAvailable : currentlyUnavailable;
+  if (triggerButton) triggerButton.disabled = true;
   try {
     if (firestoreDb) {
       const batch = firestoreDb.batch();
@@ -2361,9 +2417,12 @@ async function toggleOwnerProductAvailability(baseId) {
       console.warn("Could not cache availability update.", cacheError);
     }
     applyCatalogUpdate(nextProducts);
+    showStoreToast(nextAvailable ? "All packet sizes marked In Stock ✓" : "All packet sizes marked Out of Stock");
   } catch (error) {
     console.error("Failed to toggle availability.", error);
     showMenuStatus("Could not update availability. Check Firestore permissions.");
+  } finally {
+    if (triggerButton) triggerButton.disabled = false;
   }
 }
 
@@ -3329,6 +3388,9 @@ function initFirebaseStorefront() {
 
   firebaseAuth.onAuthStateChanged((user) => {
     isOwnerMode = Boolean(user);
+    if (!isOwnerMode) {
+      expandedOwnerSizesBaseId = null;
+    }
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
