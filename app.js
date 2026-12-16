@@ -260,7 +260,14 @@ function normalizeCatalogProduct(raw, fallbackId) {
     return null;
   }
   const rawCategory = raw.category || "other";
-  const isLegacyVegMasale = rawCategory === "व्हेज मसाले" || rawCategory === "Veg Masale" || rawCategory === "व्हेज बिर्याणी मसाला";
+  const isLegacyVegMasale = (
+    rawCategory === "व्हेज मसाले" ||
+    rawCategory === "Veg Masale" ||
+    rawCategory === "व्हेज बिर्याणी मसाला" ||
+    rawCategory === "Veg Biryani Masala" ||
+    rawCategory === "व्हेज मसाला" ||
+    rawCategory === "veg-masala"
+  );
   const isLegacyMisalCategory = (
     rawCategory === "पुणेरी मसाले" ||
     rawCategory === "नाशिक मसाले" ||
@@ -268,9 +275,25 @@ function normalizeCatalogProduct(raw, fallbackId) {
     rawCategory === "Nashik Masale" ||
     rawCategory === "मिसळ मसाला"
   );
+  const isVegMasalaItem = (
+    isLegacyVegMasale ||
+    raw.baseId === "vegetable-biryani-masala" ||
+    raw.baseId === "kolhapuri-akha-masur" ||
+    raw.baseId === "kolhapuri-akkha-masoor" ||
+    raw.baseId === "kolhapuri-bharli-vangi" ||
+    raw.baseId === "khandeshi-shevbhaji" ||
+    raw.baseId === "mumbai-pavbhaji-masala" ||
+    [
+      "सवाई व्हेज बिर्याणी मसाला",
+      "सवाई कोल्हापूरी अख्खा मसूर मसाला",
+      "सवाई कोल्हापूरी भरली वांगी मसाला",
+      "सवाई खान्देशी शेवभाजी मसाला",
+      "सवाई मुंबई पावभाजी मसाला"
+    ].includes(String(raw.name || "").trim())
+  );
   const category = isLegacyMisalCategory
     ? "misal"
-    : ((rawCategory === "सावजी व वऱ्हाडी" || isLegacyVegMasale) ? "special" : rawCategory);
+    : (isLegacyVegMasale ? "veg-masala" : (rawCategory === "सावजी व वऱ्हाडी" ? "special" : rawCategory));
   const isLegacyKairi500 = (
     raw.baseId === "kairi-panhe-500ml" ||
     raw.name === "कैरी पन्हे (५०० मि.ली.)" ||
@@ -308,7 +331,15 @@ function normalizeCatalogProduct(raw, fallbackId) {
   ) {
     menuSection = "misal";
   }
-  if (menuSection === "व्हेज मसाले" || menuSection === "Veg Masale" || isLegacyVegMasale) {
+  if (
+    isVegMasalaItem ||
+    menuSection === "व्हेज मसाले" ||
+    menuSection === "Veg Masale" ||
+    menuSection === "व्हेज बिर्याणी मसाला" ||
+    menuSection === "Veg Biryani Masala" ||
+    menuSection === "व्हेज मसाला" ||
+    menuSection === "veg-masala"
+  ) {
     menuSection = "veg-special";
   }
   if (menuSection === "savji-varhadi" || menuSection === "सावजी व वऱ्हाडी" || rawCategory === "सावजी व वऱ्हाडी") {
@@ -869,6 +900,14 @@ function renderMenu() {
   });
 
   const misalOrder = ["kolhapuri-misal", "puneri-misal", "nashik-misal"];
+  const vegMasalaOrder = [
+    "vegetable-biryani-masala",
+    "kolhapuri-akha-masur",
+    "kolhapuri-akkha-masoor",
+    "kolhapuri-bharli-vangi",
+    "khandeshi-shevbhaji",
+    "mumbai-pavbhaji-masala"
+  ];
   menuGrid.replaceChildren();
   let visibleSections = 0;
   menuSections.forEach((section, index) => {
@@ -879,6 +918,14 @@ function renderMenu() {
       sectionProducts.sort((a, b) => {
         const aIdx = misalOrder.indexOf(a.baseId);
         const bIdx = misalOrder.indexOf(b.baseId);
+        const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
+        const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
+        return rankA - rankB;
+      });
+    } else if (section.id === "veg-special") {
+      sectionProducts.sort((a, b) => {
+        const aIdx = vegMasalaOrder.indexOf(a.baseId);
+        const bIdx = vegMasalaOrder.indexOf(b.baseId);
         const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
         const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
         return rankA - rankB;

@@ -10,6 +10,7 @@ window.SAWAI_PRODUCT_CATEGORIES = Object.freeze([
   { id: "basic", label: "प्रीमियम मसाले" },
   { id: "special", label: "स्पाईस मिक्स मसाले" },
   { id: "misal", label: "मिसळ मसाला" },
+  { id: "veg-masala", label: "व्हेज मसाला" },
   { id: "whole", label: "अख्खे मसाले" },
   { id: "ground", label: "पावडर मसाले" },
   { id: "kitchen", label: "चटण्या व स्वयंपाक साहित्य" },
@@ -43,7 +44,7 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
   { id: "dhangari", label: "धनगरी मसाले" },
   { id: "misal", label: "मिसळ मसाला" },
   { id: "agri", label: "आगरी मसाले" },
-  { id: "veg-special", label: "व्हेज बिर्याणी मसाला" },
+  { id: "veg-special", label: "व्हेज मसाला" },
   { id: "vatan", label: "वाटण" },
   { id: "chutneys", label: "चटणी व ठेचा" },
   { id: "pickles", label: "लोणची" },
@@ -62,6 +63,19 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
 function getMenuSectionId(baseId, category) {
   if (category === "basic" || category === "ground" || category === "whole") return "premium";
   if (category === "misal" || category === "मिसळ मसाला" || baseId.includes("misal")) return "misal";
+  if (
+    category === "veg-masala" ||
+    category === "व्हेज मसाला" ||
+    category === "व्हेज बिर्याणी मसाला" ||
+    baseId === "vegetable-biryani-masala" ||
+    baseId === "kolhapuri-akha-masur" ||
+    baseId === "kolhapuri-akkha-masoor" ||
+    baseId === "kolhapuri-bharli-vangi" ||
+    baseId === "khandeshi-shevbhaji" ||
+    baseId === "mumbai-pavbhaji-masala"
+  ) {
+    return "veg-special";
+  }
   if (baseId.startsWith("kolhapuri-") && baseId !== "kolhapuri-thecha") return "kolhapuri";
   if (baseId.startsWith("malvani-")) return "malvani";
   if (baseId.startsWith("khandeshi-")) return "khandeshi";
@@ -70,7 +84,6 @@ function getMenuSectionId(baseId, category) {
   if (baseId.startsWith("mumbai-")) return "mumbai";
   if (baseId.startsWith("dhangari-")) return "dhangari";
   if (baseId.startsWith("agri-")) return "agri";
-  if (baseId === "vegetable-biryani-masala") return "veg-special";
   if (baseId.startsWith("maharashtrian-")) return "vatan";
   if (baseId.startsWith("shreya-")) return "shreya";
   if (baseId.endsWith("-chutney") || baseId === "kolhapuri-thecha") return "chutneys";
@@ -90,6 +103,7 @@ const categoryDescriptions = {
   basic: "सवाई मेनूमधील मूलभूत मसाला.",
   special: "सवाई मेनूमधील प्रादेशिक मसाला.",
   misal: "सवाई मेनूमधील अस्सल मिसळ मसाला.",
+  "veg-masala": "सवाई मेनूमधील अस्सल व्हेज मसाला.",
   whole: "सवाई मेनूमध्ये नमूद केलेला अख्खा मसाला.",
   ground: "सवाई मेनूमध्ये नमूद केलेला पावडर मसाला.",
   kitchen: "सवाई मेनूमधील चटणी, लोणचे किंवा स्वयंपाक साहित्य.",
