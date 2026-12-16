@@ -1465,7 +1465,7 @@ function openDeliveryModalWithZoom() {
   checkoutDialog.showModal();
   setTimeout(() => {
     checkoutDialog.classList.remove("is-delivery-zoom-enter");
-  }, 360);
+  }, 460);
 }
 
 function runStep1PackAndZoomFlow() {
@@ -1506,8 +1506,9 @@ function runStep1PackAndZoomFlow() {
   const targetCenterX = boxRect.left + boxRect.width / 2;
   const targetCenterY = boxRect.top + boxRect.height * 0.28;
 
-  const staggerMs = 90;
-  const flyDurationMs = 500;
+  const initialDelayMs = 450;
+  const staggerMs = 160;
+  const flyDurationMs = 650;
 
   capturedThumbs.forEach((entry, index) => {
     const clone = document.createElement("img");
@@ -1535,7 +1536,7 @@ function runStep1PackAndZoomFlow() {
         ],
         {
           duration: flyDurationMs,
-          delay: index * staggerMs,
+          delay: initialDelayMs + index * staggerMs,
           easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           fill: "forwards"
         }
@@ -1543,7 +1544,7 @@ function runStep1PackAndZoomFlow() {
     }
   });
 
-  const lastDropTime = Math.max(420, (capturedThumbs.length - 1) * staggerMs + flyDurationMs - 60);
+  const lastDropTime = initialDelayMs + Math.max(0, capturedThumbs.length - 1) * staggerMs + flyDurationMs - 40;
 
   setTimeout(() => {
     parcelBoxStack.classList.add("is-bouncing");
@@ -1556,7 +1557,7 @@ function runStep1PackAndZoomFlow() {
   setTimeout(() => {
     parcelBoxStack.classList.add("is-zooming");
     parcelPackStage.classList.remove("is-visible");
-  }, lastDropTime + 340);
+  }, lastDropTime + 350);
 
   setTimeout(() => {
     parcelPackStage.hidden = true;
@@ -1564,7 +1565,7 @@ function runStep1PackAndZoomFlow() {
     parcelBoxStack.classList.remove("is-bouncing", "is-sealed", "is-zooming");
     openDeliveryModalWithZoom();
     isCheckoutTransitionRunning = false;
-  }, lastDropTime + 660);
+  }, lastDropTime + 1000);
 }
 
 checkoutButton.addEventListener("click", () => {
@@ -1625,7 +1626,7 @@ function launchWhatsAppOrderWithTakeoff(targetUrl) {
 
   isCheckoutTransitionRunning = true;
   airplaneTakeoffStage.classList.remove("is-visible", "is-fading-backdrop");
-  airplaneTakeoffWrap.classList.remove("is-ready", "is-launching");
+  airplaneTakeoffWrap.classList.remove("is-ready", "is-dipping", "is-launching");
   if (airplaneContrailWrap) {
     airplaneContrailWrap.classList.remove("is-active", "is-fading");
   }
@@ -1638,25 +1639,25 @@ function launchWhatsAppOrderWithTakeoff(targetUrl) {
     airplaneTakeoffStage.hidden = false;
     void airplaneTakeoffStage.offsetWidth;
     airplaneTakeoffStage.classList.add("is-visible");
-    airplaneTakeoffWrap.classList.add("is-ready");
+    airplaneTakeoffWrap.classList.add("is-dipping");
     if (airplaneContrailWrap) {
       airplaneContrailWrap.classList.add("is-active");
     }
-  }, 240);
+  }, 730);
 
   setTimeout(() => {
-    airplaneTakeoffWrap.classList.remove("is-ready");
+    airplaneTakeoffWrap.classList.remove("is-dipping");
     airplaneTakeoffWrap.classList.add("is-launching");
     airplaneTakeoffStage.classList.add("is-fading-backdrop");
     if (airplaneContrailWrap) {
       airplaneContrailWrap.classList.add("is-fading");
     }
-  }, 340);
+  }, 950);
 
   setTimeout(() => {
     airplaneTakeoffStage.hidden = true;
     airplaneTakeoffStage.classList.remove("is-visible", "is-fading-backdrop");
-    airplaneTakeoffWrap.classList.remove("is-ready", "is-launching");
+    airplaneTakeoffWrap.classList.remove("is-ready", "is-dipping", "is-launching");
     if (airplaneContrailWrap) {
       airplaneContrailWrap.classList.remove("is-active", "is-fading");
     }
@@ -1666,7 +1667,7 @@ function launchWhatsAppOrderWithTakeoff(targetUrl) {
     if (!opened) {
       window.location.assign(targetUrl);
     }
-  }, 960);
+  }, 1900);
 }
 
 whatsappOrderLink.addEventListener("click", (event) => {
