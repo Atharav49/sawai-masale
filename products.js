@@ -11,6 +11,8 @@ window.SAWAI_PRODUCT_CATEGORIES = Object.freeze([
   { id: "special", label: "स्पाईस मिक्स मसाले" },
   { id: "misal", label: "मिसळ मसाला" },
   { id: "veg-masala", label: "व्हेज मसाला" },
+  { id: "savji", label: "सावजी मसाले" },
+  { id: "varhadi", label: "वऱ्हाडी मसाले" },
   { id: "whole", label: "अख्खे मसाले" },
   { id: "ground", label: "पावडर मसाले" },
   { id: "kitchen", label: "चटण्या व स्वयंपाक साहित्य" },
@@ -38,8 +40,8 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
   { id: "kolhapuri", label: "कोल्हापुरी मसाले" },
   { id: "malvani", label: "मालवणी मसाले" },
   { id: "khandeshi", label: "खान्देशी मसाले" },
-  { id: "savji", label: "सावजी" },
-  { id: "varhadi", label: "वऱ्हाडी" },
+  { id: "savji", label: "सावजी मसाले" },
+  { id: "varhadi", label: "वऱ्हाडी मसाले" },
   { id: "mumbai", label: "मुंबई मसाले" },
   { id: "dhangari", label: "धनगरी मसाले" },
   { id: "misal", label: "मिसळ मसाला" },
@@ -79,8 +81,8 @@ function getMenuSectionId(baseId, category) {
   if (baseId.startsWith("kolhapuri-") && baseId !== "kolhapuri-thecha") return "kolhapuri";
   if (baseId.startsWith("malvani-")) return "malvani";
   if (baseId.startsWith("khandeshi-")) return "khandeshi";
-  if (baseId.startsWith("savji-")) return "savji";
-  if (baseId.startsWith("varhadi-")) return "varhadi";
+  if (category === "savji" || category === "सावजी" || category === "सावजी मसाले" || baseId.startsWith("savji-")) return "savji";
+  if (category === "varhadi" || category === "वऱ्हाडी" || category === "वर्हाडी" || category === "वऱ्हाडी मसाले" || baseId.startsWith("varhadi-")) return "varhadi";
   if (baseId.startsWith("mumbai-")) return "mumbai";
   if (baseId.startsWith("dhangari-")) return "dhangari";
   if (baseId.startsWith("agri-")) return "agri";
@@ -104,6 +106,8 @@ const categoryDescriptions = {
   special: "सवाई मेनूमधील प्रादेशिक मसाला.",
   misal: "सवाई मेनूमधील अस्सल मिसळ मसाला.",
   "veg-masala": "सवाई मेनूमधील अस्सल व्हेज मसाला.",
+  savji: "सवाई मेनूमधील अस्सल सावजी मसाला.",
+  varhadi: "सवाई मेनूमधील अस्सल वऱ्हाडी मसाला.",
   whole: "सवाई मेनूमध्ये नमूद केलेला अख्खा मसाला.",
   ground: "सवाई मेनूमध्ये नमूद केलेला पावडर मसाला.",
   kitchen: "सवाई मेनूमधील चटणी, लोणचे किंवा स्वयंपाक साहित्य.",

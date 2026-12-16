@@ -291,9 +291,17 @@ function normalizeCatalogProduct(raw, fallbackId) {
       "सवाई मुंबई पावभाजी मसाला"
     ].includes(String(raw.name || "").trim())
   );
+  const isLegacySavji = rawCategory === "सावजी" || rawCategory === "सावजी मसाले" || rawCategory === "Saoji" || rawCategory === "Saoji Masale" || rawCategory === "savji";
+  const isLegacyVarhadi = rawCategory === "वऱ्हाडी" || rawCategory === "वर्हाडी" || rawCategory === "वऱ्हाडी मसाले" || rawCategory === "Varhadi" || rawCategory === "Varhadi Masale" || rawCategory === "varhadi";
   const category = isLegacyMisalCategory
     ? "misal"
-    : (isLegacyVegMasale ? "veg-masala" : (rawCategory === "सावजी व वऱ्हाडी" ? "special" : rawCategory));
+    : (isLegacyVegMasale
+      ? "veg-masala"
+      : (isLegacySavji
+        ? "savji"
+        : (isLegacyVarhadi
+          ? "varhadi"
+          : (rawCategory === "सावजी व वऱ्हाडी" ? "special" : rawCategory))));
   const isLegacyKairi500 = (
     raw.baseId === "kairi-panhe-500ml" ||
     raw.name === "कैरी पन्हे (५०० मि.ली.)" ||
@@ -341,6 +349,12 @@ function normalizeCatalogProduct(raw, fallbackId) {
     menuSection === "veg-masala"
   ) {
     menuSection = "veg-special";
+  }
+  if (isLegacySavji || menuSection === "सावजी" || menuSection === "सावजी मसाले") {
+    menuSection = "savji";
+  }
+  if (isLegacyVarhadi || menuSection === "वऱ्हाडी" || menuSection === "वर्हाडी" || menuSection === "वऱ्हाडी मसाले") {
+    menuSection = "varhadi";
   }
   if (menuSection === "savji-varhadi" || menuSection === "सावजी व वऱ्हाडी" || rawCategory === "सावजी व वऱ्हाडी") {
     const haystack = `${normalizedBaseId} ${normalizedName} ${normalizedEnglishName}`.toLowerCase();
