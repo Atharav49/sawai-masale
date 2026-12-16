@@ -2327,59 +2327,6 @@ body.is-owner-mode .site-header {
   background: #1c1408;
   color: #f3c969;
 }
-.owner-subcat-manage-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid #ebe2d2;
-  border-radius: 12px;
-  background: #faf6ed;
-}
-.owner-subcat-manage-list[hidden] {
-  display: none;
-}
-.owner-subcat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px 4px 10px;
-  border: 1px solid #ded2bc;
-  border-radius: 999px;
-  background: #ffffff;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #3a3126;
-}
-.owner-subcat-chip-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.owner-subcat-icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: #6b665e;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-.owner-subcat-icon-btn:hover,
-.owner-subcat-icon-btn:focus-visible {
-  background: #f2ece0;
-  color: #18181b;
-}
-.owner-subcat-icon-btn--delete:hover,
-.owner-subcat-icon-btn--delete:focus-visible {
-  background: #fceceb;
-  color: var(--red);
-}
 .owner-image-upload-group {
   display: grid;
   gap: 8px;

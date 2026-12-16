@@ -112,7 +112,6 @@ const ownerProdCategory = document.querySelector("#owner-prod-category");
 const ownerProdSubcategory = document.querySelector("#owner-prod-subcategory");
 const ownerNewSubcatInput = document.querySelector("#owner-new-subcat-input");
 const ownerAddSubcatBtn = document.querySelector("#owner-add-subcat-btn");
-const ownerSubcatManageList = document.querySelector("#owner-subcat-manage-list");
 const ownerProdImage = document.querySelector("#owner-product-image");
 const ownerProductImageFile = document.querySelector("#owner-product-image-file");
 const ownerImagePreview = document.querySelector("#owner-image-preview");
@@ -2675,36 +2674,6 @@ function populateOwnerSubcategoryControls(brandKey, selectedSubcategory = "") {
   });
 
   ownerProdSubcategory.value = trimmedSelected && optionNames.includes(trimmedSelected) ? trimmedSelected : "";
-
-  if (ownerSubcatManageList) {
-    ownerSubcatManageList.replaceChildren();
-    if (subcats.length === 0) {
-      ownerSubcatManageList.hidden = true;
-    } else {
-      subcats.forEach((subcatName) => {
-        const chip = makeElement("span", "owner-subcat-chip");
-        chip.append(makeElement("span", "", subcatName));
-        const actions = makeElement("span", "owner-subcat-chip-actions");
-
-        const renameBtn = makeElement("button", "owner-subcat-icon-btn", "✏️");
-        renameBtn.type = "button";
-        renameBtn.title = `Rename "${subcatName}"`;
-        renameBtn.setAttribute("aria-label", `Rename ${subcatName}`);
-        renameBtn.dataset.renameSubcat = subcatName;
-
-        const delBtn = makeElement("button", "owner-subcat-icon-btn owner-subcat-icon-btn--delete", "🗑️");
-        delBtn.type = "button";
-        delBtn.title = `Delete "${subcatName}"`;
-        delBtn.setAttribute("aria-label", `Delete ${subcatName}`);
-        delBtn.dataset.deleteSubcat = subcatName;
-
-        actions.append(renameBtn, delBtn);
-        chip.append(actions);
-        ownerSubcatManageList.append(chip);
-      });
-      ownerSubcatManageList.hidden = false;
-    }
-  }
 }
 
 async function addOwnerBrandSubcategory() {
@@ -2738,109 +2707,6 @@ async function addOwnerBrandSubcategory() {
   } catch (error) {
     console.error("Failed to save new sub-category.", error);
     setOwnerFormError(ownerProductError, error.message || "Could not save sub-category.");
-  }
-}
-
-async function renameOwnerBrandSubcategory(oldName) {
-  if (!ownerProdCategory) return;
-  const brandKey = getBrandCategoryKey(ownerProdCategory.value);
-  const nextRaw = window.prompt(`Rename sub-category "${oldName}" to:`, oldName);
-  if (nextRaw === null) return;
-  const newName = nextRaw.trim();
-  if (!newName || newName === oldName) return;
-
-  const existingList = brandSubcategories[brandKey] || [];
-  if (existingList.some((item) => item !== oldName && item.toLowerCase() === newName.toLowerCase())) {
-    setOwnerFormError(ownerProductError, `Sub-category "${newName}" already exists under ${brandKey}.`);
-    return;
-  }
-
-  const nextList = existingList.map((item) => (item === oldName ? newName : item));
-  const affected = products.filter(
-    (item) => getBrandCategoryKey(item.brand) === brandKey && String(item.subcategory || "").trim() === oldName
-  );
-  const mappedSection = menuSections.find((sec) => sec.label === newName);
-
-  try {
-    await persistBrandSubcategories({ ...brandSubcategories, [brandKey]: nextList });
-    if (firestoreDb && affected.length > 0) {
-      const collectionRef = firestoreDb.collection("products");
-      for (let i = 0; i < affected.length; i += 400) {
-        const batch = firestoreDb.batch();
-        affected.slice(i, i + 400).forEach((item) => {
-          const updateData = { subcategory: newName };
-          if (mappedSection) updateData.menuSection = mappedSection.id;
-          batch.set(collectionRef.doc(item.id), updateData, { merge: true });
-        });
-        await batch.commit();
-      }
-    }
-
-    const affectedIds = new Set(affected.map((item) => item.id));
-    const nextProducts = products.map((item) => {
-      if (!affectedIds.has(item.id)) return item;
-      return {
-        ...item,
-        subcategory: newName,
-        menuSection: mappedSection ? mappedSection.id : item.menuSection
-      };
-    });
-    try {
-      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
-    } catch (cacheError) {
-      console.warn("Could not cache renamed sub-category products.", cacheError);
-    }
-    if (activeSubcategory === oldName) activeSubcategory = newName;
-    applyCatalogUpdate(nextProducts);
-    populateOwnerSubcategoryControls(brandKey, ownerProdSubcategory.value === oldName ? newName : ownerProdSubcategory.value);
-    showStoreToast(`Renamed to "${newName}" ✓`);
-  } catch (error) {
-    console.error("Failed to rename sub-category.", error);
-    setOwnerFormError(ownerProductError, error.message || "Could not rename sub-category.");
-  }
-}
-
-async function deleteOwnerBrandSubcategory(targetName) {
-  if (!ownerProdCategory) return;
-  const brandKey = getBrandCategoryKey(ownerProdCategory.value);
-  if (!window.confirm(`Remove sub-category "${targetName}"? Products inside it will safely move to "None / General".`)) {
-    return;
-  }
-
-  const nextList = (brandSubcategories[brandKey] || []).filter((item) => item !== targetName);
-  const affected = products.filter(
-    (item) => getBrandCategoryKey(item.brand) === brandKey && String(item.subcategory || "").trim() === targetName
-  );
-
-  try {
-    await persistBrandSubcategories({ ...brandSubcategories, [brandKey]: nextList });
-    if (firestoreDb && affected.length > 0) {
-      const collectionRef = firestoreDb.collection("products");
-      for (let i = 0; i < affected.length; i += 400) {
-        const batch = firestoreDb.batch();
-        affected.slice(i, i + 400).forEach((item) => {
-          batch.set(collectionRef.doc(item.id), { subcategory: "" }, { merge: true });
-        });
-        await batch.commit();
-      }
-    }
-
-    const affectedIds = new Set(affected.map((item) => item.id));
-    const nextProducts = products.map((item) => (
-      affectedIds.has(item.id) ? { ...item, subcategory: "" } : item
-    ));
-    try {
-      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
-    } catch (cacheError) {
-      console.warn("Could not cache updated products.", cacheError);
-    }
-    if (activeSubcategory === targetName) activeSubcategory = "all";
-    applyCatalogUpdate(nextProducts);
-    populateOwnerSubcategoryControls(brandKey, ownerProdSubcategory.value === targetName ? "" : ownerProdSubcategory.value);
-    showStoreToast(`Removed "${targetName}" ✓`);
-  } catch (error) {
-    console.error("Failed to delete sub-category.", error);
-    setOwnerFormError(ownerProductError, error.message || "Could not delete sub-category.");
   }
 }
 
@@ -3715,20 +3581,6 @@ function initFirebaseStorefront() {
       if (event.key !== "Enter") return;
       event.preventDefault();
       addOwnerBrandSubcategory();
-    });
-  }
-
-  if (ownerSubcatManageList) {
-    ownerSubcatManageList.addEventListener("click", (event) => {
-      const renameBtn = event.target.closest("button[data-rename-subcat]");
-      if (renameBtn) {
-        renameOwnerBrandSubcategory(renameBtn.dataset.renameSubcat);
-        return;
-      }
-      const delBtn = event.target.closest("button[data-delete-subcat]");
-      if (delBtn) {
-        deleteOwnerBrandSubcategory(delBtn.dataset.deleteSubcat);
-      }
     });
   }
 
