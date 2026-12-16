@@ -1992,6 +1992,70 @@ body.is-owner-mode .site-header {
   border-color: var(--red);
 }
 
+.owner-variant-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.owner-variant-toggles-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b665e;
+  margin-right: 2px;
+}
+.owner-size-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #2e603b;
+  background: #e8f2e9;
+  color: #245733;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+.owner-size-pill:hover,
+.owner-size-pill:focus-visible {
+  transform: translateY(-1px);
+}
+.owner-size-pill.is-out {
+  border-color: rgba(169, 44, 36, 0.45);
+  background: #fceceb;
+  color: var(--red);
+}
+.owner-size-pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.cart-unavailable-notice {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border: 1px solid #f3cfc4;
+  border-left: 3px solid #b93829;
+  border-radius: 10px;
+  background: #fcebe6;
+  color: #8c2d23;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.cart-item.is-cart-unavailable {
+  border-color: #f3cfc4;
+  background: #fff7f5;
+}
+.cart-item-oos-note {
+  margin: 3px 0 0;
+  color: #b93829;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
 .owner-modal {
   border-color: #f3c969;
   color: #fff8eb;
@@ -2204,9 +2268,36 @@ body.is-owner-mode .site-header {
 }
 .owner-size-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr) auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) auto auto;
   align-items: center;
   gap: 8px;
+}
+.owner-size-avail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #e2d8c5;
+  border-radius: 10px;
+  background: #faf6ed;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2c261f;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.owner-size-avail-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  accent-color: #259c56;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .owner-size-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  }
 }
 .input-icon--rupee {
   font-size: 15px;

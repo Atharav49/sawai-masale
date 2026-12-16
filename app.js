@@ -333,7 +333,7 @@ function normalizeCatalogProduct(raw, fallbackId) {
     mrp: resolvedMrp,
     size: isLegacyKairi500 ? "500 ML." : String(raw.size || unit),
     unit,
-    available: raw.available === false ? false : (raw.available === true ? true : null),
+    available: raw.available === false ? false : true,
     sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : Number.MAX_SAFE_INTEGER
   };
 }
@@ -632,7 +632,6 @@ function createMenuProductRow(product) {
   const summary = makeElement("div", "menu-product-summary");
   const availableVariants = product.variants.filter((variant) => variant.available !== false);
   const isUnavailable = availableVariants.length === 0;
-  const pickerVariants = availableVariants.length > 0 ? availableVariants : product.variants;
   if (isUnavailable) {
     row.classList.add("is-unavailable");
   }
@@ -681,13 +680,19 @@ function createMenuProductRow(product) {
   sizeSelect.id = `menu-size-${product.baseId}`;
   sizeSelect.dataset.variantSelect = product.baseId;
   sizeSelect.disabled = isUnavailable;
-  pickerVariants.forEach((variant) => {
+  product.variants.forEach((variant) => {
+    const isVariantUnavailable = variant.available === false;
     const variantPriceLabel = formatPriceLabel(variant.price);
-    const optionText = variantPriceLabel ? `${variant.unit} (${variantPriceLabel})` : variant.unit;
+    const baseText = variantPriceLabel ? `${variant.unit} (${variantPriceLabel})` : variant.unit;
+    const optionText = isVariantUnavailable ? `${baseText} (Out of Stock)` : baseText;
     const option = makeElement("option", "", optionText);
     option.value = variant.id;
+    option.disabled = isVariantUnavailable;
     sizeSelect.append(option);
   });
+  if (availableVariants.length > 0) {
+    sizeSelect.value = availableVariants[0].id;
+  }
   const sizeLabel = makeElement("label", "menu-size-field");
   sizeLabel.append(makeElement("span", "", "Packet Size"), sizeSelect);
   picker.append(sizeLabel);
@@ -705,7 +710,8 @@ function createMenuProductRow(product) {
   const increase = makeElement("button", "", "+");
   increase.type = "button";
   increase.dataset.pickerQuantity = "1";
-  increase.disabled = isUnavailable;
+  const initialSelectedVariant = productById.get(sizeSelect.value);
+  increase.disabled = isUnavailable || !initialSelectedVariant || initialSelectedVariant.available === false;
   increase.setAttribute("aria-label", `Increase ${product.name} packet quantity`);
   controls.append(decrease, count, increase);
   quantityRow.append(controls);
@@ -736,6 +742,25 @@ function createMenuProductRow(product) {
 
     ownerControls.append(toggleBtn, editBtn, deleteBtn);
     row.append(ownerControls);
+
+    const variantToggles = makeElement("div", "owner-variant-toggles");
+    variantToggles.append(makeElement("span", "owner-variant-toggles-label", "Sizes:"));
+    product.variants.forEach((variant) => {
+      const isSizeAvail = variant.available !== false;
+      const sizePill = makeElement(
+        "button",
+        `owner-size-pill${isSizeAvail ? "" : " is-out"}`,
+        `${variant.unit} ${isSizeAvail ? "✓" : "✕"}`
+      );
+      sizePill.type = "button";
+      sizePill.dataset.ownerToggleVariant = variant.id;
+      sizePill.setAttribute("aria-pressed", String(isSizeAvail));
+      sizePill.title = isSizeAvail
+        ? `Mark ${variant.unit} as Out of Stock`
+        : `Mark ${variant.unit} as Available`;
+      variantToggles.append(sizePill);
+    });
+    row.append(variantToggles);
   }
   row.append(picker);
 
@@ -875,11 +900,14 @@ function getBaseProductTotal(baseId) {
 function syncMenuQuantities() {
   menuGrid.querySelectorAll(".menu-product-row").forEach((row) => {
     const productId = row.querySelector("[data-variant-select]").value;
+    const selectedProduct = productById.get(productId);
+    const isVariantUnavailable = !selectedProduct || selectedProduct.available === false;
     const quantity = getCartQuantity(productId);
     const totalSelected = getBaseProductTotal(row.dataset.baseId);
     const isUnavailable = row.classList.contains("is-unavailable");
     row.querySelector(".menu-picker-count").textContent = String(quantity);
     row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
+    row.querySelector('[data-picker-quantity="1"]').disabled = isUnavailable || isVariantUnavailable;
     row.classList.toggle("is-selected", !isUnavailable && totalSelected > 0);
     const openBtn = row.querySelector("button[data-open-picker]");
     const openBtnLabel = openBtn ? openBtn.querySelector(".menu-open-picker-label") : null;
@@ -896,7 +924,14 @@ function syncMenuQuantities() {
 
 function setCartQuantity(productId, quantity) {
   const product = productById.get(productId);
-  if (!product || product.available === false || !product.unit || !Number.isInteger(quantity) || quantity < 0) return;
+  const currentQty = getCartQuantity(productId);
+  if (!product || !product.unit || !Number.isInteger(quantity) || quantity < 0) return;
+
+  if (product.available === false && quantity > currentQty) {
+    showStoreToast(`${product.name} (${product.unit}) is currently Out of Stock.`);
+    return;
+  }
+  if (product.available === false && quantity > 0 && currentQty === 0) return;
 
   const unitPrice = getProductUnitPrice(product);
   const existingItem = cart.find((item) => item.productId === productId);
@@ -916,6 +951,12 @@ function updateCartQuantity(productId, amount) {
   const item = cart.find((entry) => entry.productId === productId);
   if (!item) return;
 
+  const product = productById.get(productId);
+  if (amount > 0 && (!product || product.available === false)) {
+    showStoreToast(`${product ? `${product.name} (${product.unit})` : "This packet size"} is Out of Stock and cannot be increased.`);
+    return;
+  }
+
   setCartQuantity(productId, Math.max(0, item.quantity + amount));
 }
 
@@ -925,7 +966,8 @@ function removeFromCart(productId) {
 }
 
 function createCartItem(item, product) {
-  const row = makeElement("article", "cart-item");
+  const isItemUnavailable = !product || product.available === false;
+  const row = makeElement("article", `cart-item${isItemUnavailable ? " is-cart-unavailable" : ""}`);
   const image = makeElement("img", "cart-item-image");
   image.src = product.image || "assets/sawai-logo.png";
   image.alt = "";
@@ -941,6 +983,9 @@ function createCartItem(item, product) {
     ? `Packet Size: ${product.unit} · ₹${unitPrice} / packet`
     : `Packet Size: ${product.unit}`;
   details.append(makeElement("p", "cart-item-meta", metaText));
+  if (isItemUnavailable) {
+    details.append(makeElement("p", "cart-item-oos-note", "Out of Stock — remove or switch size"));
+  }
   const controls = makeElement("div", "quantity-controls");
   controls.append(makeElement("span", "cart-quantity-label", "Packets:"));
 
@@ -956,13 +1001,14 @@ function createCartItem(item, product) {
   increase.type = "button";
   increase.dataset.cartAction = "increase";
   increase.dataset.productId = product.id;
+  increase.disabled = isItemUnavailable;
   increase.setAttribute("aria-label", `Increase ${product.name} quantity`);
   controls.append(decrease, quantity, increase);
   details.append(controls);
   row.append(details);
 
   const right = makeElement("div", "cart-item-end");
-  if (unitPrice > 0) {
+  if (!isItemUnavailable && unitPrice > 0) {
     right.append(makeElement("strong", "cart-item-subtotal", `₹${unitPrice * item.quantity}`));
   }
   const remove = makeElement("button", "remove-cart-item", "Remove");
@@ -984,6 +1030,10 @@ function getValidCartItems() {
 function renderCart() {
   cartItems.replaceChildren();
   const validItems = getValidCartItems();
+  const unavailableItems = cart.filter((item) => {
+    const product = productById.get(item.productId);
+    return product && product.available === false;
+  });
   const itemCount = validItems.reduce((total, item) => total + item.quantity, 0);
   const countText = String(itemCount);
   const ariaLabel = `Open cart, ${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
@@ -995,7 +1045,7 @@ function renderCart() {
     cartSelectionPill.textContent = `Your selection • ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
   }
 
-  if (validItems.length === 0) {
+  if (validItems.length === 0 && unavailableItems.length === 0) {
     if (cartEmptyState) cartEmptyState.hidden = false;
     if (cartItems) cartItems.hidden = true;
     cartTotal.textContent = "0 packets";
@@ -1007,7 +1057,15 @@ function renderCart() {
 
   if (cartEmptyState) cartEmptyState.hidden = true;
   if (cartItems) cartItems.hidden = false;
-  document.querySelector("#cart-order-notice").hidden = false;
+  if (unavailableItems.length > 0) {
+    const notice = makeElement(
+      "p",
+      "cart-unavailable-notice",
+      "Some packet sizes in your cart were marked Out of Stock by the shop owner and cannot be increased or ordered. Please remove them to continue."
+    );
+    cartItems.append(notice);
+  }
+  document.querySelector("#cart-order-notice").hidden = validItems.length === 0;
   clearCartButton.disabled = false;
   let estimatedTotal = 0;
   validItems.forEach((item) => {
@@ -1015,10 +1073,16 @@ function renderCart() {
     estimatedTotal += getProductUnitPrice(product) * item.quantity;
     cartItems.append(createCartItem(item, product));
   });
+  unavailableItems.forEach((item) => {
+    const product = productById.get(item.productId);
+    if (product) {
+      cartItems.append(createCartItem(item, product));
+    }
+  });
 
   const packetTotalText = `${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
   cartTotal.textContent = estimatedTotal > 0 ? `${packetTotalText} · ₹${estimatedTotal}` : packetTotalText;
-  checkoutButton.disabled = false;
+  checkoutButton.disabled = validItems.length === 0;
 }
 
 function normalizeIndianMobile(value) {
@@ -1450,6 +1514,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 menuGrid.addEventListener("click", (event) => {
+  const variantPill = event.target.closest("button[data-owner-toggle-variant]");
+  if (variantPill && isOwnerMode) {
+    toggleOwnerVariantAvailability(variantPill.dataset.ownerToggleVariant, variantPill);
+    return;
+  }
+
   const ownerButton = event.target.closest("button[data-owner-action]");
   if (ownerButton && isOwnerMode) {
     const { ownerAction, baseId } = ownerButton.dataset;
@@ -1504,9 +1574,12 @@ menuGrid.addEventListener("change", (event) => {
   if (!sizeSelect) return;
 
   const row = sizeSelect.closest(".menu-product-row");
+  const selectedProduct = productById.get(sizeSelect.value);
+  const isVariantUnavailable = !selectedProduct || selectedProduct.available === false;
   const quantity = getCartQuantity(sizeSelect.value);
   row.querySelector(".menu-picker-count").textContent = String(quantity);
   row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
+  row.querySelector('[data-picker-quantity="1"]').disabled = row.classList.contains("is-unavailable") || isVariantUnavailable;
 });
 
 function openCartDialog() {
@@ -2060,7 +2133,7 @@ function createWeightScaleIconSvg() {
   return svg;
 }
 
-function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder = null } = {}, { focus = false } = {}) {
+function appendOwnerSizeRow({ variantId = "", unit = "", price = null, available = true, sortOrder = null } = {}, { focus = false } = {}) {
   if (!ownerSizesList) return null;
 
   const row = makeElement("div", "owner-size-row");
@@ -2089,11 +2162,18 @@ function appendOwnerSizeRow({ variantId = "", unit = "", price = null, sortOrder
   priceInput.setAttribute("aria-label", "Packet MRP rate in rupees");
   priceWrap.append(rupeeIcon, priceInput);
 
+  const availLabel = makeElement("label", "owner-size-avail-label");
+  const availCheckbox = makeElement("input", "owner-size-avail-input");
+  availCheckbox.type = "checkbox";
+  availCheckbox.checked = available !== false;
+  availCheckbox.setAttribute("aria-label", "In stock for this packet size");
+  availLabel.append(availCheckbox, makeElement("span", "", "In Stock"));
+
   const removeBtn = makeElement("button", "owner-size-remove-btn", "✕");
   removeBtn.type = "button";
   removeBtn.setAttribute("aria-label", "Remove packet size");
 
-  row.append(unitWrap, priceWrap, removeBtn);
+  row.append(unitWrap, priceWrap, availLabel, removeBtn);
   ownerSizesList.append(row);
   syncOwnerSizeRemoveButtons();
 
@@ -2195,6 +2275,7 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
         variantId: variant.id,
         unit: variant.unit,
         price: variant.price,
+        available: variant.available !== false,
         sortOrder: variant.sortOrder
       });
     });
@@ -2217,26 +2298,69 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
   }
 }
 
-async function toggleOwnerProductAvailability(baseId) {
-  if (!firestoreDb) {
-    showMenuStatus("Configure FIREBASE_CONFIG in app.js to save availability changes.");
-    return;
+async function toggleOwnerVariantAvailability(variantId, pillButton) {
+  const variant = productById.get(variantId);
+  if (!variant) return;
+
+  const nextAvailable = variant.available === false;
+  if (pillButton) pillButton.disabled = true;
+
+  try {
+    if (firestoreDb) {
+      await firestoreDb
+        .collection("products")
+        .doc(variant.id)
+        .set({ available: nextAvailable }, { merge: true });
+    }
+
+    const nextProducts = products.map((item) => (
+      item.id === variant.id ? { ...item, available: nextAvailable } : item
+    ));
+    try {
+      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+    } catch (cacheError) {
+      console.warn("Could not cache per-size availability update.", cacheError);
+    }
+
+    applyCatalogUpdate(nextProducts);
+    showStoreToast(nextAvailable ? `${variant.unit} marked In Stock ✓` : `${variant.unit} marked Out of Stock`);
+  } catch (error) {
+    console.error("Failed to toggle packet size availability.", error);
+    showMenuStatus("Could not update packet size availability. Check Firestore permissions.");
+  } finally {
+    if (pillButton) pillButton.disabled = false;
   }
+}
+
+async function toggleOwnerProductAvailability(baseId) {
   const matching = products.filter((item) => item.baseId === baseId);
   if (matching.length === 0) return;
 
   const currentlyUnavailable = matching.every((item) => item.available === false);
   const nextAvailable = currentlyUnavailable;
   try {
-    const batch = firestoreDb.batch();
-    matching.forEach((item) => {
-      batch.set(
-        firestoreDb.collection("products").doc(item.id),
-        { available: nextAvailable },
-        { merge: true }
-      );
-    });
-    await batch.commit();
+    if (firestoreDb) {
+      const batch = firestoreDb.batch();
+      matching.forEach((item) => {
+        batch.set(
+          firestoreDb.collection("products").doc(item.id),
+          { available: nextAvailable },
+          { merge: true }
+        );
+      });
+      await batch.commit();
+    }
+
+    const matchingIds = new Set(matching.map((item) => item.id));
+    const nextProducts = products.map((item) => (
+      matchingIds.has(item.id) ? { ...item, available: nextAvailable } : item
+    ));
+    try {
+      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+    } catch (cacheError) {
+      console.warn("Could not cache availability update.", cacheError);
+    }
+    applyCatalogUpdate(nextProducts);
   } catch (error) {
     console.error("Failed to toggle availability.", error);
     showMenuStatus("Could not update availability. Check Firestore permissions.");
@@ -2937,6 +3061,21 @@ function initFirebaseStorefront() {
     });
   }
 
+  if (ownerSizesList && ownerProdAvailable) {
+    ownerSizesList.addEventListener("change", (event) => {
+      if (!event.target.classList.contains("owner-size-avail-input")) return;
+      const anyChecked = [...ownerSizesList.querySelectorAll(".owner-size-avail-input")].some((cb) => cb.checked);
+      ownerProdAvailable.checked = anyChecked;
+    });
+
+    ownerProdAvailable.addEventListener("change", () => {
+      const targetChecked = ownerProdAvailable.checked;
+      ownerSizesList.querySelectorAll(".owner-size-avail-input").forEach((cb) => {
+        cb.checked = targetChecked;
+      });
+    });
+  }
+
   if (ownerProductForm) {
     ownerProductForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -2946,7 +3085,6 @@ function initFirebaseStorefront() {
       const englishName = ownerProdEnglish.value.trim();
       const category = ownerProdCategory.value;
       const image = ownerProdImage.value.trim() || "assets/sawai-logo.png";
-      const available = ownerProdAvailable.checked;
       const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
 
       const sizeRows = ownerSizesList
@@ -2954,10 +3092,13 @@ function initFirebaseStorefront() {
           const unit = row.querySelector(".owner-size-unit-input").value.trim();
           const rawPrice = row.querySelector(".owner-size-price-input").value.trim();
           const price = rawPrice === "" ? null : Number(rawPrice);
+          const availInput = row.querySelector(".owner-size-avail-input");
+          const rowAvailable = availInput ? availInput.checked : ownerProdAvailable.checked;
           return {
             variantId: row.dataset.variantId || "",
             unit,
-            price
+            price,
+            available: ownerProdAvailable.checked ? rowAvailable : false
           };
         })
         : [];
@@ -3026,7 +3167,7 @@ function initFirebaseStorefront() {
               category,
               menuSection,
               image,
-              available,
+              available: row.available,
               size: row.unit,
               unit: row.unit,
               mrp: row.price,
@@ -3075,7 +3216,7 @@ function initFirebaseStorefront() {
               price: row.price,
               size: row.unit,
               unit: row.unit,
-              available,
+              available: row.available,
               sortOrder: baseSortOrder + index * 0.001
             };
             if (batch && collectionRef) {
