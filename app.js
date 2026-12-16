@@ -251,16 +251,25 @@ function formatPriceLabel(price) {
 
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
-  const category = raw.category || "other";
+  const rawCategory = raw.category || "other";
+  const category = rawCategory === "सावजी व वऱ्हाडी" ? "special" : rawCategory;
   const unit = String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard";
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
   const brand = raw.brand ? String(raw.brand).trim() : "Sawai";
   const resolvedPrice = parseOptionalPrice(raw.price !== undefined ? raw.price : raw.mrp);
   const resolvedMrp = parseOptionalPrice(raw.mrp !== undefined ? raw.mrp : raw.price);
-  const menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
+  let menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
     ? window.getMenuSectionId(raw.baseId, category)
     : "other");
+  if (menuSection === "savji-varhadi" || menuSection === "सावजी व वऱ्हाडी" || rawCategory === "सावजी व वऱ्हाडी") {
+    const haystack = `${raw.baseId || ""} ${raw.name || ""} ${raw.englishName || ""}`.toLowerCase();
+    if (haystack.includes("सावजी") || haystack.includes("saoji") || haystack.includes("savji")) {
+      menuSection = "savji";
+    } else if (haystack.includes("वऱ्हाडी") || haystack.includes("वर्हाडी") || haystack.includes("varhadi")) {
+      menuSection = "varhadi";
+    }
+  }
   const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
   return {
     id,

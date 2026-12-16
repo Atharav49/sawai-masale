@@ -36,7 +36,8 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
   { id: "kolhapuri", label: "कोल्हापुरी मसाले" },
   { id: "malvani", label: "मालवणी मसाले" },
   { id: "khandeshi", label: "खान्देशी मसाले" },
-  { id: "savji-varhadi", label: "सावजी व वऱ्हाडी" },
+  { id: "savji", label: "सावजी" },
+  { id: "varhadi", label: "वऱ्हाडी" },
   { id: "mumbai", label: "मुंबई मसाले" },
   { id: "dhangari", label: "धनगरी मसाले" },
   { id: "puneri", label: "पुणेरी मसाले" },
@@ -63,7 +64,8 @@ function getMenuSectionId(baseId, category) {
   if (baseId.startsWith("kolhapuri-") && baseId !== "kolhapuri-thecha") return "kolhapuri";
   if (baseId.startsWith("malvani-")) return "malvani";
   if (baseId.startsWith("khandeshi-")) return "khandeshi";
-  if (baseId.startsWith("savji-") || baseId.startsWith("varhadi-")) return "savji-varhadi";
+  if (baseId.startsWith("savji-")) return "savji";
+  if (baseId.startsWith("varhadi-")) return "varhadi";
   if (baseId.startsWith("mumbai-")) return "mumbai";
   if (baseId.startsWith("dhangari-")) return "dhangari";
   if (baseId.startsWith("puneri-")) return "puneri";
@@ -566,7 +568,7 @@ const mrpCatalogEntries = [
   {
     baseId: "varhadi-chicken-rassa",
     brand: "Sawai",
-    name: "सवाई वर्हाडी चिकन रस्सा मसाला",
+    name: "सवाई वऱ्हाडी चिकन रस्सा मसाला",
     englishName: "Sawai Varhadi Chicken Rassa Masala",
     category: "special",
     image: "assets/products/varhadi-chicken-rassa-masala.jpg",
@@ -576,7 +578,7 @@ const mrpCatalogEntries = [
   {
     baseId: "varhadi-mutton-rassa",
     brand: "Sawai",
-    name: "सवाई वर्हाडी मटण रस्सा",
+    name: "सवाई वऱ्हाडी मटण रस्सा",
     englishName: "Sawai Varhadi Mutton Rassa Masala",
     category: "special",
     image: "assets/products/varhadi-mutton-rassa-masala.jpg",
