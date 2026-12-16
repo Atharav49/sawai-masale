@@ -10,6 +10,7 @@ const FIREBASE_CONFIG = {
 };
 
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v2";
+const BRAND_SUBCATEGORIES_CACHE_KEY = "sawai_brand_subcategories_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
@@ -24,6 +25,7 @@ const DEFAULT_SHOP_HOURS = Object.freeze({
 const brandFilterBar = document.querySelector("#brand-filters");
 const brandSlidingIndicator = document.querySelector("#brand-sliding-indicator");
 const brandFilterButtons = document.querySelectorAll(".brand-pill");
+const subcategoryFiltersBar = document.querySelector("#subcategory-filters");
 const menuSearchInput = document.querySelector("#menu-search-input");
 const voiceSearchButton = document.querySelector("#voice-search-button");
 const menuGrid = document.querySelector("#menu-grid");
@@ -107,6 +109,10 @@ const ownerProductForm = document.querySelector("#owner-product-form");
 const ownerProdName = document.querySelector("#owner-prod-name");
 const ownerProdEnglish = document.querySelector("#owner-prod-english");
 const ownerProdCategory = document.querySelector("#owner-prod-category");
+const ownerProdSubcategory = document.querySelector("#owner-prod-subcategory");
+const ownerNewSubcatInput = document.querySelector("#owner-new-subcat-input");
+const ownerAddSubcatBtn = document.querySelector("#owner-add-subcat-btn");
+const ownerSubcatManageList = document.querySelector("#owner-subcat-manage-list");
 const ownerProdImage = document.querySelector("#owner-product-image");
 const ownerProductImageFile = document.querySelector("#owner-product-image-file");
 const ownerImagePreview = document.querySelector("#owner-image-preview");
@@ -248,6 +254,101 @@ function getProductUnitPrice(product) {
 function formatPriceLabel(price) {
   const numeric = parseOptionalPrice(price);
   return numeric !== null && numeric > 0 ? `₹${numeric}` : "";
+}
+
+const ASSIGNABLE_BRAND_KEYS = ["Sawai", "Sohum", "Shreya", "Gajraj", "Rasoi", "Other Brands"];
+const DEFAULT_BRAND_SUBCATEGORIES = Object.freeze({
+  Sawai: [
+    "प्रीमियम मसाले",
+    "कोल्हापुरी मसाले",
+    "मालवणी मसाले",
+    "खान्देशी मसाले",
+    "सावजी मसाले",
+    "वऱ्हाडी मसाले",
+    "मुंबई मसाले",
+    "धनगरी मसाले",
+    "मिसळ मसाला",
+    "आगरी मसाले",
+    "व्हेज मसाला",
+    "वाटण",
+    "चटणी व ठेचा",
+    "लोणची",
+    "उडीद पापड",
+    "सवाई गिफ्ट बॉक्स"
+  ],
+  Sohum: [],
+  Shreya: [],
+  Gajraj: [],
+  Rasoi: [],
+  "Other Brands": []
+});
+
+function getBrandCategoryKey(brandValue) {
+  const b = String(brandValue || "").trim();
+  if (b === "Sawai" || b === "Sohum" || b === "Shreya" || b === "Gajraj" || b === "Rasoi") {
+    return b;
+  }
+  return "Other Brands";
+}
+
+function normalizeBrandSubcategoriesMap(rawMap) {
+  const next = {};
+  ASSIGNABLE_BRAND_KEYS.forEach((key) => {
+    const sourceList = rawMap && Array.isArray(rawMap[key])
+      ? rawMap[key]
+      : DEFAULT_BRAND_SUBCATEGORIES[key];
+    const seen = new Set();
+    const cleaned = [];
+    sourceList.forEach((entry) => {
+      const label = String(entry || "").trim();
+      const lower = label.toLowerCase();
+      if (label && !seen.has(lower)) {
+        seen.add(lower);
+        cleaned.push(label);
+      }
+    });
+    next[key] = cleaned;
+  });
+  return next;
+}
+
+function loadInitialBrandSubcategories() {
+  try {
+    const cached = localStorage.getItem(BRAND_SUBCATEGORIES_CACHE_KEY);
+    if (cached) {
+      return normalizeBrandSubcategoriesMap(JSON.parse(cached));
+    }
+  } catch (error) {
+    console.warn("Could not read cached sub-categories.", error);
+  }
+  return normalizeBrandSubcategoriesMap(DEFAULT_BRAND_SUBCATEGORIES);
+}
+
+let brandSubcategories = loadInitialBrandSubcategories();
+
+async function persistBrandSubcategories(nextMap) {
+  brandSubcategories = normalizeBrandSubcategoriesMap(nextMap);
+  try {
+    localStorage.setItem(BRAND_SUBCATEGORIES_CACHE_KEY, JSON.stringify(brandSubcategories));
+  } catch (error) {
+    console.warn("Could not cache sub-categories locally.", error);
+  }
+  if (firestoreDb) {
+    await firestoreDb
+      .collection("settings")
+      .doc("shopInfo")
+      .set({ brandSubcategories }, { merge: true });
+  }
+}
+
+function resolveDefaultSubcategoryForProduct(brand, menuSection) {
+  const brandKey = getBrandCategoryKey(brand);
+  if (brandKey !== "Sawai") return "";
+  const sectionObj = Array.isArray(menuSections)
+    ? menuSections.find((s) => s.id === menuSection)
+    : null;
+  if (!sectionObj) return "";
+  return DEFAULT_BRAND_SUBCATEGORIES.Sawai.includes(sectionObj.label) ? sectionObj.label : "";
 }
 
 function inferBrandFromLegacy(raw, normalizedBaseId, normalizedName, normalizedEnglishName) {
@@ -396,6 +497,10 @@ function normalizeCatalogProduct(raw, fallbackId) {
       menuSection = "varhadi";
     }
   }
+  const hasExplicitSubcat = Object.prototype.hasOwnProperty.call(raw, "subcategory");
+  const subcategory = hasExplicitSubcat
+    ? String(raw.subcategory || "").trim()
+    : resolveDefaultSubcategoryForProduct(brand, menuSection);
   const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
   return {
     id,
@@ -404,6 +509,7 @@ function normalizeCatalogProduct(raw, fallbackId) {
     name: normalizedName,
     englishName: normalizedEnglishName,
     category,
+    subcategory,
     menuSection,
     image: raw.image ? String(raw.image) : "assets/sawai-logo.png",
     description: raw.description ? String(raw.description) : (descriptions[category] || ""),
@@ -486,6 +592,7 @@ function rebuildCatalogIndexes(nextProducts) {
   products.forEach((product) => {
     const rawFields = [
       product.brand,
+      product.subcategory,
       product.name,
       product.englishName,
       product.baseId.replace(/-/g, " "),
@@ -542,6 +649,7 @@ function moveBrandIndicator(activeButton, instant = false) {
 
 function setActiveBrand(brandValue, { instant = false } = {}) {
   activeBrand = brandValue;
+  activeSubcategory = "all";
   let activeBtn = null;
   brandFilterButtons.forEach((button) => {
     const isActive = button.dataset.brand === brandValue;
@@ -552,10 +660,12 @@ function setActiveBrand(brandValue, { instant = false } = {}) {
   if (activeBtn) {
     moveBrandIndicator(activeBtn, instant);
   }
+  renderSubcategoryFilters();
 }
 
 const activeCategory = "all";
 let activeBrand = "all";
+let activeSubcategory = "all";
 let searchQuery = "";
 let cart = loadCart();
 
@@ -912,10 +1022,114 @@ function renderBrandFilters() {
   });
 
   moveBrandIndicator(getActiveBrandButton(), true);
+  renderSubcategoryFilters();
+}
+
+function renderSubcategoryFilters() {
+  if (!subcategoryFiltersBar) return;
+  if (activeBrand === "all") {
+    activeSubcategory = "all";
+    subcategoryFiltersBar.replaceChildren();
+    subcategoryFiltersBar.hidden = true;
+    return;
+  }
+
+  const brandKey = activeBrand === "other" ? "Other Brands" : activeBrand;
+  const brandProducts = products.filter((product) => matchesBrandFilter(product, activeBrand));
+  const countsBySubcat = new Map();
+  brandProducts.forEach((product) => {
+    const subcat = String(product.subcategory || "").trim();
+    if (!subcat) return;
+    if (!countsBySubcat.has(subcat)) {
+      countsBySubcat.set(subcat, new Set());
+    }
+    countsBySubcat.get(subcat).add(product.baseId);
+  });
+
+  if (countsBySubcat.size === 0) {
+    activeSubcategory = "all";
+    subcategoryFiltersBar.replaceChildren();
+    subcategoryFiltersBar.hidden = true;
+    return;
+  }
+
+  const configuredList = brandSubcategories[brandKey] || [];
+  const orderedSubcats = [];
+  configuredList.forEach((name) => {
+    if (countsBySubcat.has(name) && !orderedSubcats.includes(name)) {
+      orderedSubcats.push(name);
+    }
+  });
+  countsBySubcat.forEach((_, name) => {
+    if (!orderedSubcats.includes(name)) {
+      orderedSubcats.push(name);
+    }
+  });
+
+  if (activeSubcategory !== "all" && !countsBySubcat.has(activeSubcategory)) {
+    activeSubcategory = "all";
+  }
+
+  subcategoryFiltersBar.replaceChildren();
+  const totalBrandBaseIds = new Set(brandProducts.map((product) => product.baseId)).size;
+  const allChip = makeElement(
+    "button",
+    `subcategory-chip${activeSubcategory === "all" ? " is-active" : ""}`,
+    `All (${totalBrandBaseIds})`
+  );
+  allChip.type = "button";
+  allChip.dataset.subcategory = "all";
+  allChip.setAttribute("aria-pressed", String(activeSubcategory === "all"));
+  subcategoryFiltersBar.append(allChip);
+
+  orderedSubcats.forEach((subcatName) => {
+    const count = countsBySubcat.get(subcatName).size;
+    const isActive = activeSubcategory === subcatName;
+    const chip = makeElement(
+      "button",
+      `subcategory-chip${isActive ? " is-active" : ""}`,
+      `${subcatName} (${count})`
+    );
+    chip.type = "button";
+    chip.dataset.subcategory = subcatName;
+    chip.setAttribute("aria-pressed", String(isActive));
+    subcategoryFiltersBar.append(chip);
+  });
+
+  subcategoryFiltersBar.hidden = false;
 }
 
 function updateFilterCounts() {
   renderBrandFilters();
+}
+
+function sortSectionProductsBySpecialOrder(sectionId, list) {
+  const misalOrder = ["kolhapuri-misal", "puneri-misal", "nashik-misal"];
+  const vegMasalaOrder = [
+    "vegetable-biryani-masala",
+    "kolhapuri-akha-masur",
+    "kolhapuri-akkha-masoor",
+    "kolhapuri-bharli-vangi",
+    "khandeshi-shevbhaji",
+    "mumbai-pavbhaji-masala"
+  ];
+  if (sectionId === "misal" || sectionId === "मिसळ मसाला") {
+    list.sort((a, b) => {
+      const aIdx = misalOrder.indexOf(a.baseId);
+      const bIdx = misalOrder.indexOf(b.baseId);
+      const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
+      const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
+      return rankA - rankB;
+    });
+  } else if (sectionId === "veg-special" || sectionId === "व्हेज मसाला") {
+    list.sort((a, b) => {
+      const aIdx = vegMasalaOrder.indexOf(a.baseId);
+      const bIdx = vegMasalaOrder.indexOf(b.baseId);
+      const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
+      const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
+      return rankA - rankB;
+    });
+  }
 }
 
 function renderMenu() {
@@ -924,6 +1138,9 @@ function renderMenu() {
     const matchesCategory = activeCategory === "all" || product.category === activeCategory;
     if (!matchesCategory) return false;
     if (!matchesBrandFilter(product, activeBrand)) return false;
+    if (activeBrand !== "all" && activeSubcategory !== "all") {
+      if (String(product.subcategory || "").trim() !== activeSubcategory) return false;
+    }
     return productMatchesTokens(product, queryTokens);
   });
   const groupedProducts = new Map();
@@ -936,6 +1153,7 @@ function renderMenu() {
         name: product.name,
         englishName: product.englishName,
         category: product.category,
+        subcategory: product.subcategory || "",
         menuSection: product.menuSection,
         image: product.image || "assets/sawai-logo.png",
         description: product.description,
@@ -945,56 +1163,101 @@ function renderMenu() {
     groupedProducts.get(product.baseId).variants.push(product);
   });
 
-  const misalOrder = ["kolhapuri-misal", "puneri-misal", "nashik-misal"];
-  const vegMasalaOrder = [
-    "vegetable-biryani-masala",
-    "kolhapuri-akha-masur",
-    "kolhapuri-akkha-masoor",
-    "kolhapuri-bharli-vangi",
-    "khandeshi-shevbhaji",
-    "mumbai-pavbhaji-masala"
-  ];
   menuGrid.replaceChildren();
   let visibleSections = 0;
-  menuSections.forEach((section, index) => {
-    const sectionProducts = [...groupedProducts.values()]
-      .filter((product) => product.menuSection === section.id);
-    if (sectionProducts.length === 0) return;
-    if (section.id === "misal") {
-      sectionProducts.sort((a, b) => {
-        const aIdx = misalOrder.indexOf(a.baseId);
-        const bIdx = misalOrder.indexOf(b.baseId);
-        const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
-        const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
-        return rankA - rankB;
-      });
-    } else if (section.id === "veg-special") {
-      sectionProducts.sort((a, b) => {
-        const aIdx = vegMasalaOrder.indexOf(a.baseId);
-        const bIdx = vegMasalaOrder.indexOf(b.baseId);
-        const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
-        const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
-        return rankA - rankB;
-      });
-    }
 
-    const card = makeElement("article", "menu-card");
-    card.id = section.id;
-    card.dataset.menuSection = section.id;
-    const heading = makeElement("div", "card-heading");
-    heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
-    heading.append(makeElement("h3", "", section.label));
-    card.append(heading);
+  if (activeBrand !== "all") {
+    const brandKey = activeBrand === "other" ? "Other Brands" : activeBrand;
+    const brandItems = [...groupedProducts.values()];
+    const withSubcat = new Map();
+    const uncategorized = [];
 
-    const list = makeElement("ul", "menu-product-list");
-    sectionProducts.forEach((product) => {
-      list.append(createMenuProductRow(product));
+    brandItems.forEach((product) => {
+      const subcat = String(product.subcategory || "").trim();
+      if (subcat) {
+        if (!withSubcat.has(subcat)) withSubcat.set(subcat, []);
+        withSubcat.get(subcat).push(product);
+      } else {
+        uncategorized.push(product);
+      }
     });
 
-    card.append(list);
-    menuGrid.append(card);
-    visibleSections += 1;
-  });
+    const configuredOrder = brandSubcategories[brandKey] || [];
+    const orderedSubcatNames = [];
+    configuredOrder.forEach((subcatName) => {
+      if (withSubcat.has(subcatName) && !orderedSubcatNames.includes(subcatName)) {
+        orderedSubcatNames.push(subcatName);
+      }
+    });
+    withSubcat.forEach((_, subcatName) => {
+      if (!orderedSubcatNames.includes(subcatName)) {
+        orderedSubcatNames.push(subcatName);
+      }
+    });
+
+    orderedSubcatNames.forEach((subcatName, idx) => {
+      const listProducts = withSubcat.get(subcatName);
+      sortSectionProductsBySpecialOrder(subcatName, listProducts);
+      const card = makeElement("article", "menu-card");
+      card.dataset.subcategorySection = subcatName;
+      const heading = makeElement("div", "card-heading");
+      heading.append(makeElement("span", "card-index", String(idx + 1).padStart(2, "0")));
+      heading.append(makeElement("h3", "", subcatName));
+      card.append(heading);
+
+      const list = makeElement("ul", "menu-product-list");
+      listProducts.forEach((product) => list.append(createMenuProductRow(product)));
+      card.append(list);
+      menuGrid.append(card);
+      visibleSections += 1;
+    });
+
+    if (uncategorized.length > 0) {
+      const directCard = makeElement("article", "menu-card menu-card--direct");
+      const list = makeElement("ul", "menu-product-list");
+      uncategorized.forEach((product) => list.append(createMenuProductRow(product)));
+      directCard.append(list);
+      menuGrid.append(directCard);
+      visibleSections += 1;
+    }
+  } else {
+    const renderedBaseIds = new Set();
+    menuSections.forEach((section, index) => {
+      const sectionProducts = [...groupedProducts.values()]
+        .filter((product) => product.menuSection === section.id);
+      if (sectionProducts.length === 0) return;
+      sortSectionProductsBySpecialOrder(section.id, sectionProducts);
+
+      const card = makeElement("article", "menu-card");
+      card.id = section.id;
+      card.dataset.menuSection = section.id;
+      const heading = makeElement("div", "card-heading");
+      heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
+      heading.append(makeElement("h3", "", section.label));
+      card.append(heading);
+
+      const list = makeElement("ul", "menu-product-list");
+      sectionProducts.forEach((product) => {
+        renderedBaseIds.add(product.baseId);
+        list.append(createMenuProductRow(product));
+      });
+
+      card.append(list);
+      menuGrid.append(card);
+      visibleSections += 1;
+    });
+
+    const leftoverProducts = [...groupedProducts.values()]
+      .filter((product) => !renderedBaseIds.has(product.baseId));
+    if (leftoverProducts.length > 0) {
+      const directCard = makeElement("article", "menu-card menu-card--direct");
+      const list = makeElement("ul", "menu-product-list");
+      leftoverProducts.forEach((product) => list.append(createMenuProductRow(product)));
+      directCard.append(list);
+      menuGrid.append(directCard);
+      visibleSections += 1;
+    }
+  }
 
   emptyMessage.hidden = visibleSections > 0;
   resultsMessage.textContent = `${visibleProducts.length} packet sizes`;
@@ -1508,6 +1771,16 @@ brandFilterButtons.forEach((button) => {
     renderMenu();
   });
 });
+
+if (subcategoryFiltersBar) {
+  subcategoryFiltersBar.addEventListener("click", (event) => {
+    const chip = event.target.closest("button[data-subcategory]");
+    if (!chip) return;
+    activeSubcategory = chip.dataset.subcategory || "all";
+    renderSubcategoryFilters();
+    renderMenu();
+  });
+}
 
 window.addEventListener("resize", () => {
   moveBrandIndicator(getActiveBrandButton(), true);
@@ -2377,11 +2650,206 @@ function updateOwnerImagePreview(src) {
   ownerImagePreview.src = trimmed || "assets/sawai-logo.png";
 }
 
+function populateOwnerSubcategoryControls(brandKey, selectedSubcategory = "") {
+  if (!ownerProdSubcategory) return;
+  const resolvedKey = getBrandCategoryKey(brandKey);
+  const subcats = brandSubcategories[resolvedKey] || [];
+  const trimmedSelected = String(selectedSubcategory || "").trim();
+
+  ownerProdSubcategory.replaceChildren();
+  const noneOption = document.createElement("option");
+  noneOption.value = "";
+  noneOption.textContent = "None / General (Optional)";
+  ownerProdSubcategory.append(noneOption);
+
+  const optionNames = [...subcats];
+  if (trimmedSelected && !optionNames.some((name) => name.toLowerCase() === trimmedSelected.toLowerCase())) {
+    optionNames.push(trimmedSelected);
+  }
+
+  optionNames.forEach((subcatName) => {
+    const option = document.createElement("option");
+    option.value = subcatName;
+    option.textContent = subcatName;
+    ownerProdSubcategory.append(option);
+  });
+
+  ownerProdSubcategory.value = trimmedSelected && optionNames.includes(trimmedSelected) ? trimmedSelected : "";
+
+  if (ownerSubcatManageList) {
+    ownerSubcatManageList.replaceChildren();
+    if (subcats.length === 0) {
+      ownerSubcatManageList.hidden = true;
+    } else {
+      subcats.forEach((subcatName) => {
+        const chip = makeElement("span", "owner-subcat-chip");
+        chip.append(makeElement("span", "", subcatName));
+        const actions = makeElement("span", "owner-subcat-chip-actions");
+
+        const renameBtn = makeElement("button", "owner-subcat-icon-btn", "✏️");
+        renameBtn.type = "button";
+        renameBtn.title = `Rename "${subcatName}"`;
+        renameBtn.setAttribute("aria-label", `Rename ${subcatName}`);
+        renameBtn.dataset.renameSubcat = subcatName;
+
+        const delBtn = makeElement("button", "owner-subcat-icon-btn owner-subcat-icon-btn--delete", "🗑️");
+        delBtn.type = "button";
+        delBtn.title = `Delete "${subcatName}"`;
+        delBtn.setAttribute("aria-label", `Delete ${subcatName}`);
+        delBtn.dataset.deleteSubcat = subcatName;
+
+        actions.append(renameBtn, delBtn);
+        chip.append(actions);
+        ownerSubcatManageList.append(chip);
+      });
+      ownerSubcatManageList.hidden = false;
+    }
+  }
+}
+
+async function addOwnerBrandSubcategory() {
+  if (!ownerProdCategory || !ownerNewSubcatInput) return;
+  const brandKey = getBrandCategoryKey(ownerProdCategory.value);
+  const newName = ownerNewSubcatInput.value.trim();
+  if (!newName) {
+    ownerNewSubcatInput.focus();
+    return;
+  }
+
+  const existingList = brandSubcategories[brandKey] || [];
+  const duplicate = existingList.find((item) => item.toLowerCase() === newName.toLowerCase());
+  if (duplicate) {
+    ownerNewSubcatInput.value = "";
+    populateOwnerSubcategoryControls(brandKey, duplicate);
+    showStoreToast(`Sub-category "${duplicate}" selected ✓`);
+    return;
+  }
+
+  const nextMap = {
+    ...brandSubcategories,
+    [brandKey]: [...existingList, newName]
+  };
+  try {
+    await persistBrandSubcategories(nextMap);
+    ownerNewSubcatInput.value = "";
+    populateOwnerSubcategoryControls(brandKey, newName);
+    renderSubcategoryFilters();
+    showStoreToast(`Added "${newName}" under ${brandKey} ✓`);
+  } catch (error) {
+    console.error("Failed to save new sub-category.", error);
+    setOwnerFormError(ownerProductError, error.message || "Could not save sub-category.");
+  }
+}
+
+async function renameOwnerBrandSubcategory(oldName) {
+  if (!ownerProdCategory) return;
+  const brandKey = getBrandCategoryKey(ownerProdCategory.value);
+  const nextRaw = window.prompt(`Rename sub-category "${oldName}" to:`, oldName);
+  if (nextRaw === null) return;
+  const newName = nextRaw.trim();
+  if (!newName || newName === oldName) return;
+
+  const existingList = brandSubcategories[brandKey] || [];
+  if (existingList.some((item) => item !== oldName && item.toLowerCase() === newName.toLowerCase())) {
+    setOwnerFormError(ownerProductError, `Sub-category "${newName}" already exists under ${brandKey}.`);
+    return;
+  }
+
+  const nextList = existingList.map((item) => (item === oldName ? newName : item));
+  const affected = products.filter(
+    (item) => getBrandCategoryKey(item.brand) === brandKey && String(item.subcategory || "").trim() === oldName
+  );
+  const mappedSection = menuSections.find((sec) => sec.label === newName);
+
+  try {
+    await persistBrandSubcategories({ ...brandSubcategories, [brandKey]: nextList });
+    if (firestoreDb && affected.length > 0) {
+      const collectionRef = firestoreDb.collection("products");
+      for (let i = 0; i < affected.length; i += 400) {
+        const batch = firestoreDb.batch();
+        affected.slice(i, i + 400).forEach((item) => {
+          const updateData = { subcategory: newName };
+          if (mappedSection) updateData.menuSection = mappedSection.id;
+          batch.set(collectionRef.doc(item.id), updateData, { merge: true });
+        });
+        await batch.commit();
+      }
+    }
+
+    const affectedIds = new Set(affected.map((item) => item.id));
+    const nextProducts = products.map((item) => {
+      if (!affectedIds.has(item.id)) return item;
+      return {
+        ...item,
+        subcategory: newName,
+        menuSection: mappedSection ? mappedSection.id : item.menuSection
+      };
+    });
+    try {
+      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+    } catch (cacheError) {
+      console.warn("Could not cache renamed sub-category products.", cacheError);
+    }
+    if (activeSubcategory === oldName) activeSubcategory = newName;
+    applyCatalogUpdate(nextProducts);
+    populateOwnerSubcategoryControls(brandKey, ownerProdSubcategory.value === oldName ? newName : ownerProdSubcategory.value);
+    showStoreToast(`Renamed to "${newName}" ✓`);
+  } catch (error) {
+    console.error("Failed to rename sub-category.", error);
+    setOwnerFormError(ownerProductError, error.message || "Could not rename sub-category.");
+  }
+}
+
+async function deleteOwnerBrandSubcategory(targetName) {
+  if (!ownerProdCategory) return;
+  const brandKey = getBrandCategoryKey(ownerProdCategory.value);
+  if (!window.confirm(`Remove sub-category "${targetName}"? Products inside it will safely move to "None / General".`)) {
+    return;
+  }
+
+  const nextList = (brandSubcategories[brandKey] || []).filter((item) => item !== targetName);
+  const affected = products.filter(
+    (item) => getBrandCategoryKey(item.brand) === brandKey && String(item.subcategory || "").trim() === targetName
+  );
+
+  try {
+    await persistBrandSubcategories({ ...brandSubcategories, [brandKey]: nextList });
+    if (firestoreDb && affected.length > 0) {
+      const collectionRef = firestoreDb.collection("products");
+      for (let i = 0; i < affected.length; i += 400) {
+        const batch = firestoreDb.batch();
+        affected.slice(i, i + 400).forEach((item) => {
+          batch.set(collectionRef.doc(item.id), { subcategory: "" }, { merge: true });
+        });
+        await batch.commit();
+      }
+    }
+
+    const affectedIds = new Set(affected.map((item) => item.id));
+    const nextProducts = products.map((item) => (
+      affectedIds.has(item.id) ? { ...item, subcategory: "" } : item
+    ));
+    try {
+      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+    } catch (cacheError) {
+      console.warn("Could not cache updated products.", cacheError);
+    }
+    if (activeSubcategory === targetName) activeSubcategory = "all";
+    applyCatalogUpdate(nextProducts);
+    populateOwnerSubcategoryControls(brandKey, ownerProdSubcategory.value === targetName ? "" : ownerProdSubcategory.value);
+    showStoreToast(`Removed "${targetName}" ✓`);
+  } catch (error) {
+    console.error("Failed to delete sub-category.", error);
+    setOwnerFormError(ownerProductError, error.message || "Could not delete sub-category.");
+  }
+}
+
 function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
   if (!ownerProductModal || !ownerProductForm || !ownerSizesList) return;
   setOwnerFormError(ownerProductError, "");
   ownerSizesList.replaceChildren();
   if (ownerProductImageFile) ownerProductImageFile.value = "";
+  if (ownerNewSubcatInput) ownerNewSubcatInput.value = "";
 
   let focusInput = null;
   if (mode === "edit" && baseId) {
@@ -2396,7 +2864,9 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     ownerProdName.value = primary.name || "";
     ownerProdEnglish.value = primary.englishName || "";
     const resolvedBrand = primary.brand || "Sawai";
-    ownerProdCategory.value = PRIMARY_BRAND_FILTERS.has(resolvedBrand) ? resolvedBrand : "Other Brands";
+    const modalBrandKey = PRIMARY_BRAND_FILTERS.has(resolvedBrand) ? resolvedBrand : "Other Brands";
+    ownerProdCategory.value = modalBrandKey;
+    populateOwnerSubcategoryControls(modalBrandKey, primary.subcategory || "");
     ownerProdImage.value = primary.image || "";
     updateOwnerImagePreview(primary.image || "assets/sawai-logo.png");
     ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
@@ -2417,6 +2887,7 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     }
     ownerProductForm.reset();
     ownerProdCategory.value = "Sawai";
+    populateOwnerSubcategoryControls("Sawai", "");
     ownerProdImage.value = "";
     updateOwnerImagePreview("assets/sawai-logo.png");
     ownerProdAvailable.checked = true;
@@ -3229,6 +3700,38 @@ function initFirebaseStorefront() {
     });
   }
 
+  if (ownerProdCategory) {
+    ownerProdCategory.addEventListener("change", () => {
+      populateOwnerSubcategoryControls(ownerProdCategory.value, "");
+    });
+  }
+
+  if (ownerAddSubcatBtn) {
+    ownerAddSubcatBtn.addEventListener("click", addOwnerBrandSubcategory);
+  }
+
+  if (ownerNewSubcatInput) {
+    ownerNewSubcatInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addOwnerBrandSubcategory();
+    });
+  }
+
+  if (ownerSubcatManageList) {
+    ownerSubcatManageList.addEventListener("click", (event) => {
+      const renameBtn = event.target.closest("button[data-rename-subcat]");
+      if (renameBtn) {
+        renameOwnerBrandSubcategory(renameBtn.dataset.renameSubcat);
+        return;
+      }
+      const delBtn = event.target.closest("button[data-delete-subcat]");
+      if (delBtn) {
+        deleteOwnerBrandSubcategory(delBtn.dataset.deleteSubcat);
+      }
+    });
+  }
+
   if (ownerProductForm) {
     ownerProductForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -3237,6 +3740,7 @@ function initFirebaseStorefront() {
       const name = ownerProdName.value.trim();
       const englishName = ownerProdEnglish.value.trim();
       const category = ownerProdCategory.value;
+      const subcategory = ownerProdSubcategory ? ownerProdSubcategory.value.trim() : "";
       const image = ownerProdImage.value.trim() || "assets/sawai-logo.png";
       const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
 
@@ -3297,11 +3801,16 @@ function initFirebaseStorefront() {
             : category;
           const keptCategory = (matching[0] && matching[0].category) || category;
           const brandChanged = nextBrand !== existingBrand;
-          const menuSection = (!brandChanged && matching[0] && matching[0].menuSection)
-            ? matching[0].menuSection
-            : (typeof window.getMenuSectionId === "function"
-              ? window.getMenuSectionId(baseId, category)
-              : "other");
+          const matchingSubcatSection = subcategory
+            ? menuSections.find((sec) => sec.label === subcategory)
+            : null;
+          let menuSection = matchingSubcatSection
+            ? matchingSubcatSection.id
+            : ((!brandChanged && matching[0] && matching[0].menuSection)
+              ? matching[0].menuSection
+              : (typeof window.getMenuSectionId === "function"
+                ? window.getMenuSectionId(baseId, category)
+                : "other"));
           const keptIds = new Set(sizeRows.map((row) => row.variantId).filter(Boolean));
           const takenIds = new Set(products.map((item) => item.id));
           const numericSorts = matching.map((item) => item.sortOrder).filter(Number.isFinite);
@@ -3325,6 +3834,7 @@ function initFirebaseStorefront() {
               name,
               englishName,
               category: keptCategory,
+              subcategory,
               menuSection,
               image,
               available: row.available,
@@ -3354,9 +3864,14 @@ function initFirebaseStorefront() {
           if (products.some((item) => item.baseId === baseId)) {
             baseId = `${baseId}-${Date.now().toString(36)}`;
           }
-          const menuSection = typeof window.getMenuSectionId === "function"
-            ? window.getMenuSectionId(baseId, category)
-            : "other";
+          const matchingSubcatSection = subcategory
+            ? menuSections.find((sec) => sec.label === subcategory)
+            : null;
+          const menuSection = matchingSubcatSection
+            ? matchingSubcatSection.id
+            : (typeof window.getMenuSectionId === "function"
+              ? window.getMenuSectionId(baseId, category)
+              : "other");
           const takenIds = new Set(products.map((item) => item.id));
           const baseSortOrder = Date.now();
 
@@ -3369,6 +3884,7 @@ function initFirebaseStorefront() {
               name,
               englishName,
               category,
+              subcategory,
               menuSection,
               image,
               description: descriptions[category] || "सवाई मेनूमधील उत्पादन.",
@@ -3480,6 +3996,20 @@ function initFirebaseStorefront() {
           console.warn("Could not cache shop note.", error);
         }
         applyShopNoteUpdate(nextNote);
+      }
+
+      if (Object.prototype.hasOwnProperty.call(data, "brandSubcategories") && data.brandSubcategories) {
+        brandSubcategories = normalizeBrandSubcategoriesMap(data.brandSubcategories);
+        try {
+          localStorage.setItem(BRAND_SUBCATEGORIES_CACHE_KEY, JSON.stringify(brandSubcategories));
+        } catch (error) {
+          console.warn("Could not cache synced sub-categories.", error);
+        }
+        if (ownerProdCategory && ownerProductModal && ownerProductModal.open) {
+          populateOwnerSubcategoryControls(ownerProdCategory.value, ownerProdSubcategory ? ownerProdSubcategory.value : "");
+        }
+        renderSubcategoryFilters();
+        renderMenu();
       }
     },
     (error) => {

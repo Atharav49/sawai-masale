@@ -130,6 +130,7 @@
           <button class="brand-pill" type="button" data-brand="Rasoi" aria-pressed="false">Rasoi</button>
           <button class="brand-pill" type="button" data-brand="other" aria-pressed="false">Other Brands</button>
         </div>
+        <div class="subcategory-filter-bar" id="subcategory-filters" role="group" aria-label="Filter by sub-category" hidden></div>
       </div>
 
       <p class="results-message" id="results-message" aria-live="polite"></p>
@@ -529,6 +530,18 @@
           <option value="Rasoi">Rasoi</option>
           <option value="Other Brands">Other Brands</option>
         </select>
+      </div>
+
+      <div class="product-field owner-subcategory-field">
+        <label for="owner-prod-subcategory">Sub-Category <small class="optional-tag">(Optional)</small></label>
+        <select id="owner-prod-subcategory" name="subcategory">
+          <option value="">None / General (Optional)</option>
+        </select>
+        <div class="owner-subcat-inline-add">
+          <input id="owner-new-subcat-input" type="text" placeholder="+ Add New Sub-Category (Marathi or English)" maxlength="80" autocomplete="off">
+          <button type="button" id="owner-add-subcat-btn" class="owner-subcat-add-btn">Add</button>
+        </div>
+        <div class="owner-subcat-manage-list" id="owner-subcat-manage-list" hidden></div>
       </div>
 
       <div class="owner-image-upload-group">
