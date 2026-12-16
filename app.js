@@ -49,6 +49,14 @@ const checkoutDialog = document.querySelector("#checkout-dialog");
 const reviewDialog = document.querySelector("#order-review-dialog");
 const whatsappOrderLink = document.querySelector("#whatsapp-order-link");
 const whatsappReadyMessage = document.querySelector("#whatsapp-ready-message");
+const parcelPackStage = document.querySelector("#parcel-pack-stage");
+const parcelFlyingLayer = document.querySelector("#parcel-flying-layer");
+const parcelBoxStack = document.querySelector("#parcel-box-stack");
+const parcelBoxOpenImg = document.querySelector("#parcel-box-open-img");
+const parcelPackCaption = document.querySelector("#parcel-pack-caption");
+const airplaneTakeoffStage = document.querySelector("#airplane-takeoff-stage");
+const airplaneContrailWrap = document.querySelector("#airplane-contrail-wrap");
+const airplaneTakeoffWrap = document.querySelector("#airplane-takeoff-wrap");
 const imageZoomOverlay = document.querySelector("#image-zoom-overlay");
 const imageZoomModal = document.querySelector("#image-zoom-modal");
 const imageZoomImg = document.querySelector("#image-zoom-img");
@@ -114,6 +122,7 @@ let products = [];
 let productById = new Map();
 const productSearchIndex = new Map();
 let isOwnerMode = false;
+let isCheckoutTransitionRunning = false;
 let firebaseAuth = null;
 let firestoreDb = null;
 let editingProductState = null;
@@ -815,7 +824,7 @@ function removeFromCart(productId) {
 function createCartItem(item, product) {
   const row = makeElement("article", "cart-item");
   const image = makeElement("img", "cart-item-image");
-  image.src = product.image || "assets/product-placeholder.svg";
+  image.src = product.image || "assets/sawai-logo.png";
   image.alt = "";
   row.append(image);
 
@@ -1432,10 +1441,135 @@ clearCartButton.addEventListener("click", () => {
   persistAndRenderCart();
 });
 
+function preloadCheckoutAssets() {
+  [
+    "assets/parcel-box-open.png",
+    "assets/parcel-box-sealed.png",
+    "assets/paper-airplane.png"
+  ].forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+}
+
+preloadCheckoutAssets();
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function openDeliveryModalWithZoom() {
+  checkoutDialog.classList.remove("is-delivery-zoom-enter");
+  void checkoutDialog.offsetWidth;
+  checkoutDialog.classList.add("is-delivery-zoom-enter");
+  checkoutDialog.showModal();
+  setTimeout(() => {
+    checkoutDialog.classList.remove("is-delivery-zoom-enter");
+  }, 360);
+}
+
+function runStep1PackAndZoomFlow() {
+  if (isCheckoutTransitionRunning) return;
+  if (!parcelPackStage || !parcelBoxStack || !parcelBoxOpenImg || !parcelFlyingLayer || prefersReducedMotion()) {
+    cartDialog.close();
+    checkoutDialog.showModal();
+    return;
+  }
+
+  isCheckoutTransitionRunning = true;
+  const thumbNodes = Array.from(cartItems.querySelectorAll(".cart-item-image"));
+  const dialogRect = cartDialog.getBoundingClientRect();
+  const capturedThumbs = thumbNodes.map((img, index) => {
+    const rect = img.getBoundingClientRect();
+    const isVisible = rect.width > 0 && rect.height > 0;
+    return {
+      src: img.currentSrc || img.src || "assets/sawai-logo.png",
+      left: isVisible ? rect.left : dialogRect.left + dialogRect.width / 2 - 28 + (index % 3) * 14,
+      top: isVisible ? rect.top : dialogRect.top + dialogRect.height * 0.45 - 28,
+      width: isVisible ? rect.width : 56,
+      height: isVisible ? rect.height : 56
+    };
+  });
+
+  parcelFlyingLayer.replaceChildren();
+  parcelBoxStack.classList.remove("is-bouncing", "is-sealed", "is-zooming");
+  if (parcelPackCaption) {
+    parcelPackCaption.textContent = "Packing your Sawai order…";
+  }
+
+  cartDialog.close();
+  parcelPackStage.hidden = false;
+  void parcelPackStage.offsetWidth;
+  parcelPackStage.classList.add("is-visible");
+
+  const boxRect = parcelBoxOpenImg.getBoundingClientRect();
+  const targetCenterX = boxRect.left + boxRect.width / 2;
+  const targetCenterY = boxRect.top + boxRect.height * 0.28;
+
+  const staggerMs = 90;
+  const flyDurationMs = 500;
+
+  capturedThumbs.forEach((entry, index) => {
+    const clone = document.createElement("img");
+    clone.src = entry.src;
+    clone.alt = "";
+    clone.className = "parcel-flying-thumb";
+    clone.style.left = `${entry.left}px`;
+    clone.style.top = `${entry.top}px`;
+    parcelFlyingLayer.append(clone);
+
+    const startCenterX = entry.left + entry.width / 2;
+    const startCenterY = entry.top + entry.height / 2;
+    const dx = targetCenterX - startCenterX;
+    const dy = targetCenterY - startCenterY;
+    const midX = dx * 0.46;
+    const peakY = Math.min(-72, dy * 0.35 - 56);
+    const tilt = (index % 2 === 0 ? -1 : 1) * (10 + (index % 3) * 4);
+
+    if (typeof clone.animate === "function") {
+      clone.animate(
+        [
+          { transform: "translate3d(0, 0, 0) scale(1) rotate(0deg)", opacity: 1 },
+          { transform: `translate3d(${midX}px, ${peakY}px, 0) scale(0.84) rotate(${tilt}deg)`, opacity: 1, offset: 0.44 },
+          { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.35) rotate(${tilt * 1.45}deg)`, opacity: 0 }
+        ],
+        {
+          duration: flyDurationMs,
+          delay: index * staggerMs,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards"
+        }
+      );
+    }
+  });
+
+  const lastDropTime = Math.max(420, (capturedThumbs.length - 1) * staggerMs + flyDurationMs - 60);
+
+  setTimeout(() => {
+    parcelBoxStack.classList.add("is-bouncing");
+    parcelBoxStack.classList.add("is-sealed");
+    if (parcelPackCaption) {
+      parcelPackCaption.textContent = "Sealing your parcel…";
+    }
+  }, lastDropTime);
+
+  setTimeout(() => {
+    parcelBoxStack.classList.add("is-zooming");
+    parcelPackStage.classList.remove("is-visible");
+  }, lastDropTime + 340);
+
+  setTimeout(() => {
+    parcelPackStage.hidden = true;
+    parcelFlyingLayer.replaceChildren();
+    parcelBoxStack.classList.remove("is-bouncing", "is-sealed", "is-zooming");
+    openDeliveryModalWithZoom();
+    isCheckoutTransitionRunning = false;
+  }, lastDropTime + 660);
+}
+
 checkoutButton.addEventListener("click", () => {
   if (checkoutButton.disabled || cart.length === 0) return;
-  cartDialog.close();
-  checkoutDialog.showModal();
+  runStep1PackAndZoomFlow();
 });
 
 const checkoutBackToCartBtn = document.querySelector("#checkout-back-to-cart-btn");
@@ -1469,15 +1603,84 @@ customerForm.addEventListener("submit", (event) => {
   };
   renderReview(details);
   checkoutDialog.close();
+  reviewDialog.classList.remove("is-origami-folding", "is-summary-enter");
+  void reviewDialog.offsetWidth;
+  reviewDialog.classList.add("is-summary-enter");
   reviewDialog.showModal();
+  setTimeout(() => {
+    reviewDialog.classList.remove("is-summary-enter");
+  }, 300);
 });
 
-whatsappOrderLink.addEventListener("click", () => {
+function launchWhatsAppOrderWithTakeoff(targetUrl) {
+  if (isCheckoutTransitionRunning) return;
+
+  if (!airplaneTakeoffStage || !airplaneTakeoffWrap || prefersReducedMotion()) {
+    const opened = window.open(targetUrl, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      window.location.assign(targetUrl);
+    }
+    return;
+  }
+
+  isCheckoutTransitionRunning = true;
+  airplaneTakeoffStage.classList.remove("is-visible", "is-fading-backdrop");
+  airplaneTakeoffWrap.classList.remove("is-ready", "is-launching");
+  if (airplaneContrailWrap) {
+    airplaneContrailWrap.classList.remove("is-active", "is-fading");
+  }
+
+  reviewDialog.classList.add("is-origami-folding");
+
+  setTimeout(() => {
+    reviewDialog.close();
+    reviewDialog.classList.remove("is-origami-folding");
+    airplaneTakeoffStage.hidden = false;
+    void airplaneTakeoffStage.offsetWidth;
+    airplaneTakeoffStage.classList.add("is-visible");
+    airplaneTakeoffWrap.classList.add("is-ready");
+    if (airplaneContrailWrap) {
+      airplaneContrailWrap.classList.add("is-active");
+    }
+  }, 240);
+
+  setTimeout(() => {
+    airplaneTakeoffWrap.classList.remove("is-ready");
+    airplaneTakeoffWrap.classList.add("is-launching");
+    airplaneTakeoffStage.classList.add("is-fading-backdrop");
+    if (airplaneContrailWrap) {
+      airplaneContrailWrap.classList.add("is-fading");
+    }
+  }, 340);
+
+  setTimeout(() => {
+    airplaneTakeoffStage.hidden = true;
+    airplaneTakeoffStage.classList.remove("is-visible", "is-fading-backdrop");
+    airplaneTakeoffWrap.classList.remove("is-ready", "is-launching");
+    if (airplaneContrailWrap) {
+      airplaneContrailWrap.classList.remove("is-active", "is-fading");
+    }
+    isCheckoutTransitionRunning = false;
+
+    const opened = window.open(targetUrl, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      window.location.assign(targetUrl);
+    }
+  }, 960);
+}
+
+whatsappOrderLink.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (isCheckoutTransitionRunning) return;
+
   whatsappReadyMessage.hidden = false;
   if (lastReviewedOrder && !lastReviewedOrder.logged) {
     lastReviewedOrder.logged = true;
     logWhatsAppOrder(lastReviewedOrder);
   }
+  const targetUrl = whatsappOrderLink.href;
+  if (!targetUrl || targetUrl === "#") return;
+  launchWhatsAppOrderWithTakeoff(targetUrl);
 });
 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {

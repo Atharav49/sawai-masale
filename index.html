@@ -438,6 +438,33 @@
     <a href="#" data-shop-phone>☎ Call</a>
     <a href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
   </nav>
+  <div class="checkout-stage-overlay parcel-pack-stage" id="parcel-pack-stage" hidden aria-hidden="true">
+    <div class="parcel-flying-layer" id="parcel-flying-layer"></div>
+    <div class="parcel-box-stage-content">
+      <div class="parcel-box-stack" id="parcel-box-stack">
+        <div class="parcel-box-glow" aria-hidden="true"></div>
+        <img class="parcel-box-img parcel-box-open" id="parcel-box-open-img" src="assets/parcel-box-open.png" alt="">
+        <img class="parcel-box-img parcel-box-sealed" id="parcel-box-sealed-img" src="assets/parcel-box-sealed.png" alt="">
+      </div>
+      <p class="checkout-stage-caption" id="parcel-pack-caption">Packing your Sawai order…</p>
+    </div>
+  </div>
+
+  <div class="checkout-stage-overlay airplane-takeoff-stage" id="airplane-takeoff-stage" hidden aria-hidden="true">
+    <div class="airplane-contrail-wrap" id="airplane-contrail-wrap" aria-hidden="true">
+      <svg class="airplane-contrail-svg" viewBox="0 0 260 220" width="240" height="200" fill="none">
+        <path class="airplane-contrail-path" d="M22 198 Q 108 132 198 34" stroke="#f3c969" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 8"/>
+        <circle cx="176" cy="52" r="3.5" fill="#f7d98a"/>
+        <circle cx="144" cy="86" r="2.8" fill="#f3c969"/>
+        <circle cx="106" cy="126" r="2.2" fill="#e5a93b"/>
+      </svg>
+    </div>
+    <div class="airplane-takeoff-wrap" id="airplane-takeoff-wrap">
+      <img class="paper-airplane-img" id="paper-airplane-img" src="assets/paper-airplane.png" alt="">
+      <p class="checkout-stage-caption airplane-stage-caption">Sending order via WhatsApp…</p>
+    </div>
+  </div>
+
   <div id="image-zoom-overlay" class="image-zoom-overlay" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label="Product image preview">
     <div class="image-zoom-modal" id="image-zoom-modal">
       <div class="image-zoom-card">

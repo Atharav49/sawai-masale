@@ -1333,6 +1333,227 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   .review-item-left { align-items: flex-start; }
 }
 
+/* 3-Step Animated Checkout Transitions */
+.checkout-stage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(23, 21, 18, 0.52);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.45s ease;
+}
+
+.checkout-stage-overlay[hidden] {
+  display: none;
+}
+
+.checkout-stage-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.parcel-flying-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10060;
+}
+
+.parcel-flying-thumb {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1.5px solid #e6cfa0;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(28, 20, 8, 0.25);
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.parcel-box-stage-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.parcel-box-stack {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  display: grid;
+  place-items: center;
+  will-change: transform, opacity;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.parcel-box-glow {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 224, 0.72) 0%, rgba(243, 201, 105, 0.22) 55%, transparent 74%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.parcel-box-img {
+  position: absolute;
+  inset: 0;
+  width: 210px;
+  height: 210px;
+  object-fit: contain;
+  will-change: opacity, transform;
+  transition: opacity 0.28s ease;
+  filter: drop-shadow(0 18px 28px rgba(18, 12, 6, 0.36));
+}
+
+.parcel-box-open {
+  opacity: 1;
+}
+
+.parcel-box-sealed {
+  opacity: 0;
+}
+
+.parcel-box-stack.is-bouncing {
+  animation: parcelPackBounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.parcel-box-stack.is-sealed .parcel-box-open {
+  opacity: 0;
+}
+
+.parcel-box-stack.is-sealed .parcel-box-sealed {
+  opacity: 1;
+}
+
+.parcel-box-stack.is-zooming {
+  transform: scale(1.45);
+  opacity: 0;
+}
+
+@keyframes parcelPackBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06, 0.94); }
+  100% { transform: scale(1); }
+}
+
+.checkout-stage-caption {
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(28, 20, 8, 0.88);
+  border: 1px solid rgba(243, 201, 105, 0.45);
+  color: #f3c969;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.delivery-modal-card.is-delivery-zoom-enter {
+  animation: modalZoomSettle 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.summary-modal-card.is-summary-enter {
+  animation: modalSummarySettle 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes modalZoomSettle {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes modalSummarySettle {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.summary-modal-card {
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+.summary-modal-card.is-origami-folding {
+  pointer-events: none;
+  transform: perspective(1200px) scale(0.82) rotateX(22deg) rotateY(-12deg) skewX(-8deg);
+  opacity: 0;
+  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease;
+}
+
+.airplane-takeoff-stage {
+  perspective: 1200px;
+}
+
+.airplane-takeoff-stage.is-fading-backdrop {
+  background: rgba(23, 21, 18, 0);
+  backdrop-filter: blur(0px);
+}
+
+.airplane-contrail-wrap {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-55%, -55%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.airplane-contrail-wrap.is-active {
+  opacity: 0.9;
+}
+
+.airplane-contrail-wrap.is-fading {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.airplane-takeoff-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  transform: scale(0.84) rotate(8deg);
+  will-change: transform, opacity;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.airplane-takeoff-wrap.is-ready {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.airplane-takeoff-wrap.is-launching {
+  transform: translate3d(160px, -115vh, 0) rotate(-18deg) scale(0.55);
+  opacity: 0.92;
+  transition: transform 0.66s cubic-bezier(0.32, 0.08, 0.24, 1), opacity 0.66s ease;
+}
+
+.paper-airplane-img {
+  width: 170px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 16px 26px rgba(18, 12, 6, 0.32));
+}
+
+.airplane-takeoff-wrap.is-launching .airplane-stage-caption {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
 .image-zoom-overlay {
   position: fixed;
   inset: 0;
