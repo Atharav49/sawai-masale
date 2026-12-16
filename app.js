@@ -250,6 +250,38 @@ function formatPriceLabel(price) {
   return numeric !== null && numeric > 0 ? `₹${numeric}` : "";
 }
 
+function inferBrandFromLegacy(raw, normalizedBaseId, normalizedName, normalizedEnglishName) {
+  const explicitBrand = raw.brand ? String(raw.brand).trim() : "";
+  const rawCategory = raw.category ? String(raw.category).trim() : "";
+  if (PRIMARY_BRAND_FILTERS.has(rawCategory)) return rawCategory;
+  if (rawCategory === "Other Brands") return explicitBrand || "Other Brands";
+  if (explicitBrand) return explicitBrand;
+
+  const haystack = `${normalizedBaseId} ${normalizedName} ${normalizedEnglishName}`.toLowerCase();
+  if (haystack.includes("sohum") || haystack.includes("soham") || haystack.includes("सोहम")) return "Sohum";
+  if (haystack.includes("shreya") || haystack.includes("श्रेया")) return "Shreya";
+  if (haystack.includes("gajraj") || haystack.includes("गजराज")) return "Gajraj";
+  if (haystack.includes("rasoi") || haystack.includes("रसोई")) return "Rasoi";
+  if (
+    haystack.includes("kokani") ||
+    haystack.includes("dedhia") ||
+    haystack.includes("kairi") ||
+    haystack.includes("khajur") ||
+    haystack.includes("kokum") ||
+    haystack.includes("mtr") ||
+    haystack.includes("papad") && !haystack.includes("sawai") && !haystack.includes("udid") ||
+    haystack.includes("syrup") ||
+    haystack.includes("कोकणी") ||
+    haystack.includes("देढिया") ||
+    haystack.includes("कैरी") ||
+    haystack.includes("खजूर") ||
+    haystack.includes("कोकम")
+  ) {
+    return "Other Brands";
+  }
+  return "Sawai";
+}
+
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
   if (
@@ -317,7 +349,7 @@ function normalizeCatalogProduct(raw, fallbackId) {
     : (String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard");
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
-  const brand = raw.brand ? String(raw.brand).trim() : "Sawai";
+  const brand = inferBrandFromLegacy(raw, normalizedBaseId, normalizedName, normalizedEnglishName);
   const resolvedPrice = parseOptionalPrice(raw.price !== undefined ? raw.price : raw.mrp);
   const resolvedMrp = parseOptionalPrice(raw.mrp !== undefined ? raw.mrp : raw.price);
   let menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
@@ -2363,7 +2395,8 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
     }
     ownerProdName.value = primary.name || "";
     ownerProdEnglish.value = primary.englishName || "";
-    ownerProdCategory.value = primary.category || "basic";
+    const resolvedBrand = primary.brand || "Sawai";
+    ownerProdCategory.value = PRIMARY_BRAND_FILTERS.has(resolvedBrand) ? resolvedBrand : "Other Brands";
     ownerProdImage.value = primary.image || "";
     updateOwnerImagePreview(primary.image || "assets/sawai-logo.png");
     ownerProdAvailable.checked = matchingVariants.some((variant) => variant.available !== false);
@@ -2383,7 +2416,7 @@ function openOwnerProductModal(mode, baseId = null, selectedVariantId = null) {
       ownerProductModalTitle.innerHTML = "Add <em>Product</em>";
     }
     ownerProductForm.reset();
-    ownerProdCategory.value = "basic";
+    ownerProdCategory.value = "Sawai";
     ownerProdImage.value = "";
     updateOwnerImagePreview("assets/sawai-logo.png");
     ownerProdAvailable.checked = true;
@@ -3257,11 +3290,18 @@ function initFirebaseStorefront() {
 
         if (editingProductState && editingProductState.mode === "edit") {
           const { baseId } = editingProductState;
-          const menuSection = typeof window.getMenuSectionId === "function"
-            ? window.getMenuSectionId(baseId, category)
-            : "other";
           const matching = products.filter((item) => item.baseId === baseId);
-          const brand = (matching[0] && matching[0].brand) || "Sawai";
+          const existingBrand = (matching[0] && matching[0].brand) || "Sawai";
+          const nextBrand = (category === "Other Brands" && !PRIMARY_BRAND_FILTERS.has(existingBrand))
+            ? existingBrand
+            : category;
+          const keptCategory = (matching[0] && matching[0].category) || category;
+          const brandChanged = nextBrand !== existingBrand;
+          const menuSection = (!brandChanged && matching[0] && matching[0].menuSection)
+            ? matching[0].menuSection
+            : (typeof window.getMenuSectionId === "function"
+              ? window.getMenuSectionId(baseId, category)
+              : "other");
           const keptIds = new Set(sizeRows.map((row) => row.variantId).filter(Boolean));
           const takenIds = new Set(products.map((item) => item.id));
           const numericSorts = matching.map((item) => item.sortOrder).filter(Number.isFinite);
@@ -3281,10 +3321,10 @@ function initFirebaseStorefront() {
             const payload = {
               id: resolvedId,
               baseId,
-              brand,
+              brand: nextBrand,
               name,
               englishName,
-              category,
+              category: keptCategory,
               menuSection,
               image,
               available: row.available,
@@ -3293,7 +3333,7 @@ function initFirebaseStorefront() {
               mrp: row.price,
               price: row.price,
               sortOrder,
-              description: descriptions[category] || (matching[0] && matching[0].description) || ""
+              description: descriptions[keptCategory] || (matching[0] && matching[0].description) || ""
             };
 
             if (batch && collectionRef) {
@@ -3325,7 +3365,7 @@ function initFirebaseStorefront() {
             const payload = {
               id: newId,
               baseId,
-              brand: "Sawai",
+              brand: category,
               name,
               englishName,
               category,

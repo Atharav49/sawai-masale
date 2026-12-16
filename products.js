@@ -63,6 +63,10 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
 ]);
 
 function getMenuSectionId(baseId, category) {
+  if (category === "Sohum") return "soham";
+  if (category === "Shreya") return "shreya";
+  if (category === "Gajraj") return "gajraj";
+  if (category === "Rasoi") return "rasoi-magic";
   if (category === "basic" || category === "ground" || category === "whole") return "premium";
   if (category === "misal" || category === "मिसळ मसाला" || baseId.includes("misal")) return "misal";
   if (
