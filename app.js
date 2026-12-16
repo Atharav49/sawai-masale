@@ -251,6 +251,13 @@ function formatPriceLabel(price) {
 
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
+  if (
+    raw.baseId === "mango-pickle-sp" ||
+    raw.name === "सवाई आंबा लोणचे (स्पेशल)" ||
+    (raw.englishName && String(raw.englishName).trim().toLowerCase() === "sawai pickle mango sp")
+  ) {
+    return null;
+  }
   const rawCategory = raw.category || "other";
   const isLegacyVegMasale = rawCategory === "व्हेज मसाले" || rawCategory === "Veg Masale" || rawCategory === "व्हेज बिर्याणी मसाला";
   const isLegacyMisalCategory = (
@@ -2210,13 +2217,15 @@ async function deleteOwnerProduct(baseId) {
 async function seedInitialCatalogToFirestore() {
   if (!firestoreDb) return;
   try {
+    const items = window.SAWAI_PRODUCTS || [];
+    const uniqueGroupCount = new Set(items.map((item) => item.baseId)).size;
+    const variantCount = items.length;
     const collectionRef = firestoreDb.collection("products");
     const existingSnapshot = await collectionRef.get();
-    if (!existingSnapshot.empty && !window.confirm("Sync the 110-product (156 MRP item) catalog to Firestore? Any outdated items not in the new MRP catalog will be removed.")) {
+    if (!existingSnapshot.empty && !window.confirm(`Sync the ${uniqueGroupCount}-product (${variantCount} MRP item) catalog to Firestore? Any outdated items not in the new MRP catalog will be removed.`)) {
       return;
     }
 
-    const items = window.SAWAI_PRODUCTS || [];
     const targetIds = new Set(items.map((item) => item.id));
     const operations = [];
 
@@ -2256,8 +2265,8 @@ async function seedInitialCatalogToFirestore() {
       console.warn("Could not cache synced catalog.", cacheError);
     }
     applyCatalogUpdate(syncedProducts);
-    showStoreToast("✅ 110 products (156 MRP items) synced live!");
-    showMenuStatus("✅ 110 products (156 MRP items) synced live!");
+    showStoreToast(`✅ ${uniqueGroupCount} products (${variantCount} MRP items) synced live!`);
+    showMenuStatus(`✅ ${uniqueGroupCount} products (${variantCount} MRP items) synced live!`);
   } catch (error) {
     console.error("Failed to sync catalog to Firestore.", error);
     showMenuStatus("Failed to sync catalog to Firestore. Check Firestore rules.");

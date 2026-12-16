@@ -74,7 +74,7 @@ function getMenuSectionId(baseId, category) {
   if (baseId.startsWith("maharashtrian-")) return "vatan";
   if (baseId.startsWith("shreya-")) return "shreya";
   if (baseId.endsWith("-chutney") || baseId === "kolhapuri-thecha") return "chutneys";
-  if (baseId.endsWith("-pickle") || baseId === "mango-pickle-sp" || baseId === "sawai-mango-pickle-masala") return "pickles";
+  if (baseId.endsWith("-pickle") || baseId === "sawai-mango-pickle-masala") return "pickles";
   if (baseId.startsWith("sawai-")) return "gift-boxes";
   if (baseId.startsWith("soham-")) return "soham";
   if (baseId.endsWith("-papad")) return "papad";
@@ -179,16 +179,6 @@ const mrpCatalogEntries = [
       { size: "350 GM Jar", mrp: 100, price: 100 },
       { size: "500 GM Jar", mrp: 150, price: 150 }
     ]
-  },
-  {
-    baseId: "mango-pickle-sp",
-    brand: "Sawai",
-    name: "सवाई आंबा लोणचे (स्पेशल)",
-    englishName: "Sawai Pickle Mango Sp",
-    category: "kitchen",
-    image: "assets/products/mango-pickle.png",
-    available: true,
-    variants: [{ size: "1 KG Jar", mrp: 300, price: 300 }]
   },
   {
     baseId: "sweet-lemon-pickle",
