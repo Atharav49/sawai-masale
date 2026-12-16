@@ -666,13 +666,6 @@ function createMenuProductRow(product) {
     toggleBtn.dataset.baseId = product.baseId;
     toggleBtn.setAttribute("aria-pressed", String(!isUnavailable));
 
-    const rateBtn = makeElement("button", "owner-inline-btn owner-rate-btn", "₹ Edit Rate");
-    rateBtn.type = "button";
-    rateBtn.dataset.ownerAction = "edit-rate";
-    rateBtn.dataset.baseId = product.baseId;
-    rateBtn.setAttribute("aria-expanded", "false");
-    rateBtn.setAttribute("aria-controls", `owner-rate-bar-${product.baseId}`);
-
     const editBtn = makeElement("button", "owner-inline-btn owner-edit-btn", "✏️ Edit");
     editBtn.type = "button";
     editBtn.dataset.ownerAction = "edit";
@@ -683,48 +676,8 @@ function createMenuProductRow(product) {
     deleteBtn.dataset.ownerAction = "delete";
     deleteBtn.dataset.baseId = product.baseId;
 
-    ownerControls.append(toggleBtn, rateBtn, editBtn, deleteBtn);
+    ownerControls.append(toggleBtn, editBtn, deleteBtn);
     row.append(ownerControls);
-
-    const rateEditor = makeElement("div", "owner-rate-editor");
-    rateEditor.id = `owner-rate-bar-${product.baseId}`;
-    rateEditor.hidden = true;
-
-    const rateFields = makeElement("div", "owner-rate-fields");
-    product.variants.forEach((variant) => {
-      const chip = makeElement("label", "owner-rate-chip");
-      const packLabel = makeElement("span", "owner-rate-pack", variant.unit);
-      const rupeeSymbol = makeElement("span", "owner-rate-rupee", "₹");
-      rupeeSymbol.setAttribute("aria-hidden", "true");
-      const rateInput = makeElement("input", "owner-rate-input");
-      rateInput.type = "number";
-      rateInput.min = "1";
-      rateInput.step = "1";
-      rateInput.inputMode = "numeric";
-      rateInput.dataset.variantId = variant.id;
-      const currentRate = getProductUnitPrice(variant);
-      rateInput.value = currentRate > 0 ? String(Math.round(currentRate)) : "";
-      rateInput.placeholder = "₹";
-      rateInput.setAttribute("aria-label", `${product.name} ${variant.unit} MRP in rupees`);
-      chip.append(packLabel, rupeeSymbol, rateInput);
-      rateFields.append(chip);
-    });
-
-    const rateError = makeElement("p", "owner-rate-error");
-    rateError.hidden = true;
-
-    const rateActions = makeElement("div", "owner-rate-actions");
-    const cancelRateBtn = makeElement("button", "owner-cancel-rate-btn", "Cancel");
-    cancelRateBtn.type = "button";
-    cancelRateBtn.dataset.ownerCancelRate = product.baseId;
-
-    const saveRateBtn = makeElement("button", "owner-save-rate-btn", "Save Rate ✓");
-    saveRateBtn.type = "button";
-    saveRateBtn.dataset.ownerSaveRate = product.baseId;
-
-    rateActions.append(cancelRateBtn, saveRateBtn);
-    rateEditor.append(rateFields, rateError, rateActions);
-    row.append(rateEditor);
   }
   row.append(picker);
 
@@ -1439,23 +1392,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 menuGrid.addEventListener("click", (event) => {
-  const saveRateButton = event.target.closest("button[data-owner-save-rate]");
-  if (saveRateButton && isOwnerMode) {
-    const row = saveRateButton.closest(".menu-product-row");
-    saveOwnerInlineRates(row, saveRateButton.dataset.ownerSaveRate, saveRateButton);
-    return;
-  }
-
-  const cancelRateButton = event.target.closest("button[data-owner-cancel-rate]");
-  if (cancelRateButton && isOwnerMode) {
-    const row = cancelRateButton.closest(".menu-product-row");
-    const rateEditor = row && row.querySelector(".owner-rate-editor");
-    const rateBtn = row && row.querySelector('button[data-owner-action="edit-rate"]');
-    if (rateEditor) rateEditor.hidden = true;
-    if (rateBtn) rateBtn.setAttribute("aria-expanded", "false");
-    return;
-  }
-
   const ownerButton = event.target.closest("button[data-owner-action]");
   if (ownerButton && isOwnerMode) {
     const { ownerAction, baseId } = ownerButton.dataset;
@@ -1463,8 +1399,6 @@ menuGrid.addEventListener("click", (event) => {
     const selectedVariantId = row ? row.querySelector("[data-variant-select]").value : null;
     if (ownerAction === "toggle-availability") {
       toggleOwnerProductAvailability(baseId);
-    } else if (ownerAction === "edit-rate") {
-      toggleOwnerInlineRateEditor(row);
     } else if (ownerAction === "edit") {
       openOwnerProductModal("edit", baseId, selectedVariantId);
     } else if (ownerAction === "delete") {
@@ -1515,18 +1449,6 @@ menuGrid.addEventListener("change", (event) => {
   const quantity = getCartQuantity(sizeSelect.value);
   row.querySelector(".menu-picker-count").textContent = String(quantity);
   row.querySelector('[data-picker-quantity="-1"]').disabled = quantity === 0;
-});
-
-menuGrid.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || !isOwnerMode) return;
-  const rateInput = event.target.closest(".owner-rate-input");
-  if (!rateInput) return;
-  event.preventDefault();
-  const row = rateInput.closest(".menu-product-row");
-  const saveBtn = row && row.querySelector("button[data-owner-save-rate]");
-  if (row && saveBtn) {
-    saveOwnerInlineRates(row, saveBtn.dataset.ownerSaveRate, saveBtn);
-  }
 });
 
 function openCartDialog() {
@@ -2037,105 +1959,6 @@ function applyCatalogUpdate(nextProducts) {
   updateFilterCounts();
   renderMenu();
   renderCart();
-}
-
-function toggleOwnerInlineRateEditor(targetRow) {
-  if (!targetRow) return;
-  const targetEditor = targetRow.querySelector(".owner-rate-editor");
-  if (!targetEditor) return;
-  const willOpen = targetEditor.hidden;
-
-  menuGrid.querySelectorAll(".menu-product-row").forEach((row) => {
-    const editor = row.querySelector(".owner-rate-editor");
-    const button = row.querySelector('button[data-owner-action="edit-rate"]');
-    const isTarget = row === targetRow && willOpen;
-    if (editor) editor.hidden = !isTarget;
-    if (button) button.setAttribute("aria-expanded", String(isTarget));
-  });
-
-  if (willOpen) {
-    const errorEl = targetEditor.querySelector(".owner-rate-error");
-    if (errorEl) {
-      errorEl.hidden = true;
-      errorEl.textContent = "";
-    }
-    const firstInput = targetEditor.querySelector(".owner-rate-input");
-    if (firstInput) {
-      firstInput.focus();
-      firstInput.select();
-    }
-  }
-}
-
-async function saveOwnerInlineRates(row, baseId, saveBtn) {
-  if (!row || !baseId) return;
-  const editor = row.querySelector(".owner-rate-editor");
-  const errorEl = editor ? editor.querySelector(".owner-rate-error") : null;
-  const inputs = editor ? Array.from(editor.querySelectorAll(".owner-rate-input")) : [];
-  if (inputs.length === 0) return;
-
-  if (errorEl) {
-    errorEl.hidden = true;
-    errorEl.textContent = "";
-  }
-
-  const updates = [];
-  for (const input of inputs) {
-    const raw = input.value.trim();
-    const numeric = Number(raw);
-    if (!raw || !Number.isFinite(numeric) || numeric <= 0) {
-      if (errorEl) {
-        errorEl.textContent = "Please enter a valid positive rate (> 0) in ₹ for each packet size.";
-        errorEl.hidden = false;
-      }
-      input.focus();
-      input.select();
-      return;
-    }
-    const rounded = Math.round(numeric);
-    input.value = String(rounded);
-    updates.push({
-      variantId: input.dataset.variantId,
-      rate: rounded
-    });
-  }
-
-  if (saveBtn) saveBtn.disabled = true;
-
-  try {
-    if (firestoreDb) {
-      const batch = firestoreDb.batch();
-      const collectionRef = firestoreDb.collection("products");
-      updates.forEach(({ variantId, rate }) => {
-        batch.set(collectionRef.doc(variantId), { price: rate, mrp: rate }, { merge: true });
-      });
-      await batch.commit();
-    }
-
-    const updateMap = new Map(updates.map((u) => [u.variantId, u.rate]));
-    const nextProducts = products.map((item) => {
-      if (!updateMap.has(item.id)) return item;
-      const newRate = updateMap.get(item.id);
-      return { ...item, price: newRate, mrp: newRate };
-    });
-
-    try {
-      localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
-    } catch (cacheError) {
-      console.warn("Could not cache updated rates locally.", cacheError);
-    }
-
-    applyCatalogUpdate(nextProducts);
-    showStoreToast("Rate updated! ✓");
-  } catch (error) {
-    console.error("Failed to save inline rate update.", error);
-    if (errorEl) {
-      errorEl.textContent = error.message || "Could not update rate in Firestore.";
-      errorEl.hidden = false;
-    }
-  } finally {
-    if (saveBtn) saveBtn.disabled = false;
-  }
 }
 
 function buildSlug(text, fallbackPrefix) {
