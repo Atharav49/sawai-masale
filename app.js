@@ -252,7 +252,8 @@ function formatPriceLabel(price) {
 function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
   const rawCategory = raw.category || "other";
-  const category = rawCategory === "सावजी व वऱ्हाडी" ? "special" : rawCategory;
+  const isLegacyVegMasale = rawCategory === "व्हेज मसाले" || rawCategory === "Veg Masale" || rawCategory === "व्हेज बिर्याणी मसाला";
+  const category = (rawCategory === "सावजी व वऱ्हाडी" || isLegacyVegMasale) ? "special" : rawCategory;
   const unit = String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard";
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
@@ -262,6 +263,9 @@ function normalizeCatalogProduct(raw, fallbackId) {
   let menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
     ? window.getMenuSectionId(raw.baseId, category)
     : "other");
+  if (menuSection === "व्हेज मसाले" || menuSection === "Veg Masale" || isLegacyVegMasale) {
+    menuSection = "veg-special";
+  }
   if (menuSection === "savji-varhadi" || menuSection === "सावजी व वऱ्हाडी" || rawCategory === "सावजी व वऱ्हाडी") {
     const haystack = `${raw.baseId || ""} ${raw.name || ""} ${raw.englishName || ""}`.toLowerCase();
     if (haystack.includes("सावजी") || haystack.includes("saoji") || haystack.includes("savji")) {

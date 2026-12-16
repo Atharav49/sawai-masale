@@ -43,7 +43,7 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
   { id: "puneri", label: "पुणेरी मसाले" },
   { id: "nashik", label: "नाशिक मसाले" },
   { id: "agri", label: "आगरी मसाले" },
-  { id: "veg-special", label: "व्हेज मसाले" },
+  { id: "veg-special", label: "व्हेज बिर्याणी मसाला" },
   { id: "vatan", label: "वाटण" },
   { id: "chutneys", label: "चटणी व ठेचा" },
   { id: "pickles", label: "लोणची" },
