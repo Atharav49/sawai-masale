@@ -270,16 +270,31 @@ function normalizeCatalogProduct(raw, fallbackId) {
   const category = isLegacyMisalCategory
     ? "misal"
     : ((rawCategory === "सावजी व वऱ्हाडी" || isLegacyVegMasale) ? "special" : rawCategory);
-  const unit = String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard";
+  const isLegacyKairi500 = (
+    raw.baseId === "kairi-panhe-500ml" ||
+    raw.name === "कैरी पन्हे (५०० मि.ली.)" ||
+    (raw.englishName && String(raw.englishName).trim().toLowerCase() === "kairi panhe 500 ml.")
+  );
+  const normalizedBaseId = isLegacyKairi500 ? "kairi-panhe" : String(raw.baseId);
+  const normalizedName = isLegacyKairi500 ? "कैरी पन्हे" : String(raw.name);
+  const normalizedEnglishName = isLegacyKairi500
+    ? "Kairi Panhe"
+    : (raw.englishName ? String(raw.englishName) : "");
+  const unit = isLegacyKairi500
+    ? "500 ML."
+    : (String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard");
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
   const brand = raw.brand ? String(raw.brand).trim() : "Sawai";
   const resolvedPrice = parseOptionalPrice(raw.price !== undefined ? raw.price : raw.mrp);
   const resolvedMrp = parseOptionalPrice(raw.mrp !== undefined ? raw.mrp : raw.price);
   let menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
-    ? window.getMenuSectionId(raw.baseId, category)
+    ? window.getMenuSectionId(normalizedBaseId, category)
     : "other");
-  const misalHaystack = `${raw.baseId || ""} ${raw.name || ""} ${raw.englishName || ""}`.toLowerCase();
+  if (isLegacyKairi500) {
+    menuSection = "syrups-beverages";
+  }
+  const misalHaystack = `${normalizedBaseId} ${normalizedName} ${normalizedEnglishName}`.toLowerCase();
   if (
     isLegacyMisalCategory ||
     menuSection === "puneri" ||
@@ -296,7 +311,7 @@ function normalizeCatalogProduct(raw, fallbackId) {
     menuSection = "veg-special";
   }
   if (menuSection === "savji-varhadi" || menuSection === "सावजी व वऱ्हाडी" || rawCategory === "सावजी व वऱ्हाडी") {
-    const haystack = `${raw.baseId || ""} ${raw.name || ""} ${raw.englishName || ""}`.toLowerCase();
+    const haystack = `${normalizedBaseId} ${normalizedName} ${normalizedEnglishName}`.toLowerCase();
     if (haystack.includes("सावजी") || haystack.includes("saoji") || haystack.includes("savji")) {
       menuSection = "savji";
     } else if (haystack.includes("वऱ्हाडी") || haystack.includes("वर्हाडी") || haystack.includes("varhadi")) {
@@ -306,21 +321,55 @@ function normalizeCatalogProduct(raw, fallbackId) {
   const descriptions = window.SAWAI_CATEGORY_DESCRIPTIONS || {};
   return {
     id,
-    baseId: String(raw.baseId),
+    baseId: normalizedBaseId,
     brand,
-    name: String(raw.name),
-    englishName: raw.englishName ? String(raw.englishName) : "",
+    name: normalizedName,
+    englishName: normalizedEnglishName,
     category,
     menuSection,
     image: raw.image ? String(raw.image) : "assets/sawai-logo.png",
     description: raw.description ? String(raw.description) : (descriptions[category] || ""),
     price: resolvedPrice,
     mrp: resolvedMrp,
-    size: String(raw.size || unit),
+    size: isLegacyKairi500 ? "500 ML." : String(raw.size || unit),
     unit,
     available: raw.available === false ? false : (raw.available === true ? true : null),
     sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : Number.MAX_SAFE_INTEGER
   };
+}
+
+function postNormalizeCatalog(items) {
+  const kairiVariants = items.filter((item) => item.baseId === "kairi-panhe");
+  if (kairiVariants.length <= 1) return items;
+
+  const nonKairi = items.filter((item) => item.baseId !== "kairi-panhe");
+  const seenUnits = new Set();
+  const dedupedKairi = [];
+
+  kairiVariants
+    .slice()
+    .sort((a, b) => {
+      const a500 = /500\s*ml/i.test(a.unit) ? 0 : 1;
+      const b500 = /500\s*ml/i.test(b.unit) ? 0 : 1;
+      return a500 - b500;
+    })
+    .forEach((variant) => {
+      const unitKey = variant.unit.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (seenUnits.has(unitKey)) return;
+      seenUnits.add(unitKey);
+      dedupedKairi.push(variant);
+    });
+
+  const minSortOrder = Math.min(
+    ...kairiVariants.map((item) => (Number.isFinite(item.sortOrder) ? item.sortOrder : Number.MAX_SAFE_INTEGER))
+  );
+  dedupedKairi.forEach((variant, index) => {
+    variant.sortOrder = minSortOrder + index * 0.001;
+  });
+
+  const combined = [...nonKairi, ...dedupedKairi];
+  combined.sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id));
+  return combined;
 }
 
 function loadInitialCatalog() {
@@ -329,7 +378,9 @@ function loadInitialCatalog() {
     if (cached) {
       const parsed = JSON.parse(cached);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const normalized = parsed.map((item) => normalizeCatalogProduct(item, item && item.id)).filter(Boolean);
+        const normalized = postNormalizeCatalog(
+          parsed.map((item) => normalizeCatalogProduct(item, item && item.id)).filter(Boolean)
+        );
         if (normalized.length > 0) return normalized;
       }
     }
@@ -3075,10 +3126,12 @@ function initFirebaseStorefront() {
         return;
       }
 
-      const liveProducts = snapshot.docs
-        .map((doc) => normalizeCatalogProduct(doc.data(), doc.id))
-        .filter(Boolean)
-        .sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id));
+      const liveProducts = postNormalizeCatalog(
+        snapshot.docs
+          .map((doc) => normalizeCatalogProduct(doc.data(), doc.id))
+          .filter(Boolean)
+          .sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id))
+      );
 
       try {
         localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(liveProducts));

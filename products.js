@@ -1209,17 +1209,10 @@ const mrpCatalogEntries = [
     category: "other",
     image: "assets/sawai-logo.png",
     available: true,
-    variants: [{ size: "1 Ltr.", mrp: 180, price: 180 }]
-  },
-  {
-    baseId: "kairi-panhe-500ml",
-    brand: "Kairi",
-    name: "कैरी पन्हे (५०० मि.ली.)",
-    englishName: "Kairi Panhe 500 ML.",
-    category: "other",
-    image: "assets/sawai-logo.png",
-    available: true,
-    variants: [{ size: "Standard", mrp: 110, price: 110 }]
+    variants: [
+      { size: "500 ML.", mrp: 110, price: 110 },
+      { size: "1 Ltr.", mrp: 180, price: 180 }
+    ]
   },
   {
     baseId: "khajur-black",
