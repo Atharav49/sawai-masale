@@ -253,7 +253,16 @@ function normalizeCatalogProduct(raw, fallbackId) {
   if (!raw || !raw.baseId || !raw.name) return null;
   const rawCategory = raw.category || "other";
   const isLegacyVegMasale = rawCategory === "व्हेज मसाले" || rawCategory === "Veg Masale" || rawCategory === "व्हेज बिर्याणी मसाला";
-  const category = (rawCategory === "सावजी व वऱ्हाडी" || isLegacyVegMasale) ? "special" : rawCategory;
+  const isLegacyMisalCategory = (
+    rawCategory === "पुणेरी मसाले" ||
+    rawCategory === "नाशिक मसाले" ||
+    rawCategory === "Puneri Masale" ||
+    rawCategory === "Nashik Masale" ||
+    rawCategory === "मिसळ मसाला"
+  );
+  const category = isLegacyMisalCategory
+    ? "misal"
+    : ((rawCategory === "सावजी व वऱ्हाडी" || isLegacyVegMasale) ? "special" : rawCategory);
   const unit = String(raw.unit || raw.size || raw.packSize || "").trim() || "Standard";
   const id = String(raw.id || fallbackId || "").trim();
   if (!id) return null;
@@ -263,6 +272,19 @@ function normalizeCatalogProduct(raw, fallbackId) {
   let menuSection = raw.menuSection || (typeof window.getMenuSectionId === "function"
     ? window.getMenuSectionId(raw.baseId, category)
     : "other");
+  const misalHaystack = `${raw.baseId || ""} ${raw.name || ""} ${raw.englishName || ""}`.toLowerCase();
+  if (
+    isLegacyMisalCategory ||
+    menuSection === "puneri" ||
+    menuSection === "nashik" ||
+    menuSection === "पुणेरी मसाले" ||
+    menuSection === "नाशिक मसाले" ||
+    menuSection === "मिसळ मसाला" ||
+    misalHaystack.includes("मिसळ") ||
+    misalHaystack.includes("misal")
+  ) {
+    menuSection = "misal";
+  }
   if (menuSection === "व्हेज मसाले" || menuSection === "Veg Masale" || isLegacyVegMasale) {
     menuSection = "veg-special";
   }
@@ -780,12 +802,22 @@ function renderMenu() {
     groupedProducts.get(product.baseId).variants.push(product);
   });
 
+  const misalOrder = ["kolhapuri-misal", "puneri-misal", "nashik-misal"];
   menuGrid.replaceChildren();
   let visibleSections = 0;
   menuSections.forEach((section, index) => {
     const sectionProducts = [...groupedProducts.values()]
       .filter((product) => product.menuSection === section.id);
     if (sectionProducts.length === 0) return;
+    if (section.id === "misal") {
+      sectionProducts.sort((a, b) => {
+        const aIdx = misalOrder.indexOf(a.baseId);
+        const bIdx = misalOrder.indexOf(b.baseId);
+        const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
+        const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
+        return rankA - rankB;
+      });
+    }
 
     const card = makeElement("article", "menu-card");
     card.id = section.id;

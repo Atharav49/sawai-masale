@@ -9,6 +9,7 @@ window.SAWAI_SHOP_CONFIG = Object.freeze({
 window.SAWAI_PRODUCT_CATEGORIES = Object.freeze([
   { id: "basic", label: "प्रीमियम मसाले" },
   { id: "special", label: "स्पाईस मिक्स मसाले" },
+  { id: "misal", label: "मिसळ मसाला" },
   { id: "whole", label: "अख्खे मसाले" },
   { id: "ground", label: "पावडर मसाले" },
   { id: "kitchen", label: "चटण्या व स्वयंपाक साहित्य" },
@@ -40,8 +41,7 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
   { id: "varhadi", label: "वऱ्हाडी" },
   { id: "mumbai", label: "मुंबई मसाले" },
   { id: "dhangari", label: "धनगरी मसाले" },
-  { id: "puneri", label: "पुणेरी मसाले" },
-  { id: "nashik", label: "नाशिक मसाले" },
+  { id: "misal", label: "मिसळ मसाला" },
   { id: "agri", label: "आगरी मसाले" },
   { id: "veg-special", label: "व्हेज बिर्याणी मसाला" },
   { id: "vatan", label: "वाटण" },
@@ -61,6 +61,7 @@ window.SAWAI_MENU_SECTIONS = Object.freeze([
 
 function getMenuSectionId(baseId, category) {
   if (category === "basic" || category === "ground" || category === "whole") return "premium";
+  if (category === "misal" || category === "मिसळ मसाला" || baseId.includes("misal")) return "misal";
   if (baseId.startsWith("kolhapuri-") && baseId !== "kolhapuri-thecha") return "kolhapuri";
   if (baseId.startsWith("malvani-")) return "malvani";
   if (baseId.startsWith("khandeshi-")) return "khandeshi";
@@ -68,8 +69,6 @@ function getMenuSectionId(baseId, category) {
   if (baseId.startsWith("varhadi-")) return "varhadi";
   if (baseId.startsWith("mumbai-")) return "mumbai";
   if (baseId.startsWith("dhangari-")) return "dhangari";
-  if (baseId.startsWith("puneri-")) return "puneri";
-  if (baseId.startsWith("nashik-")) return "nashik";
   if (baseId.startsWith("agri-")) return "agri";
   if (baseId === "vegetable-biryani-masala") return "veg-special";
   if (baseId.startsWith("maharashtrian-")) return "vatan";
@@ -90,6 +89,7 @@ function getMenuSectionId(baseId, category) {
 const categoryDescriptions = {
   basic: "सवाई मेनूमधील मूलभूत मसाला.",
   special: "सवाई मेनूमधील प्रादेशिक मसाला.",
+  misal: "सवाई मेनूमधील अस्सल मिसळ मसाला.",
   whole: "सवाई मेनूमध्ये नमूद केलेला अख्खा मसाला.",
   ground: "सवाई मेनूमध्ये नमूद केलेला पावडर मसाला.",
   kitchen: "सवाई मेनूमधील चटणी, लोणचे किंवा स्वयंपाक साहित्य.",
