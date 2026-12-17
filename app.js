@@ -1114,10 +1114,52 @@ function renderBrandFilters() {
   renderSubcategoryFilters();
 }
 
+function getActiveSubcategoryButton() {
+  if (!subcategoryFiltersBar) return null;
+  return (
+    subcategoryFiltersBar.querySelector(".subcategory-chip.is-active") ||
+    subcategoryFiltersBar.querySelector(".subcategory-chip") ||
+    null
+  );
+}
+
+function moveSubcategoryIndicator(activeChip, instant = false) {
+  if (!subcategoryFiltersBar || !activeChip || subcategoryFiltersBar.hidden) return;
+  const indicator = subcategoryFiltersBar.querySelector(".subcategory-sliding-indicator");
+  if (!indicator) return;
+
+  const left = activeChip.offsetLeft;
+  const width = activeChip.offsetWidth;
+  const top = activeChip.offsetTop;
+  const height = activeChip.offsetHeight;
+  if (!width || !height) return;
+
+  subcategoryFiltersBar.classList.add("has-sliding-indicator");
+  if (instant) {
+    indicator.style.transition = "none";
+  }
+  indicator.style.top = `${top}px`;
+  indicator.style.height = `${height}px`;
+  indicator.style.width = `${width}px`;
+  indicator.style.transform = `translateX(${left}px)`;
+
+  if (instant) {
+    void indicator.offsetWidth;
+    indicator.style.transition = "";
+  } else if (typeof subcategoryFiltersBar.scrollTo === "function") {
+    const scrollTarget = left - (subcategoryFiltersBar.clientWidth / 2) + (width / 2);
+    subcategoryFiltersBar.scrollTo({
+      left: Math.max(0, scrollTarget),
+      behavior: "smooth"
+    });
+  }
+}
+
 function renderSubcategoryFilters() {
   if (!subcategoryFiltersBar) return;
   if (activeBrand === "all") {
     activeSubcategory = "all";
+    subcategoryFiltersBar.classList.remove("has-sliding-indicator");
     subcategoryFiltersBar.replaceChildren();
     subcategoryFiltersBar.hidden = true;
     return;
@@ -1137,6 +1179,7 @@ function renderSubcategoryFilters() {
 
   if (countsBySubcat.size === 0) {
     activeSubcategory = "all";
+    subcategoryFiltersBar.classList.remove("has-sliding-indicator");
     subcategoryFiltersBar.replaceChildren();
     subcategoryFiltersBar.hidden = true;
     return;
@@ -1159,7 +1202,14 @@ function renderSubcategoryFilters() {
     activeSubcategory = "all";
   }
 
+  subcategoryFiltersBar.classList.remove("has-sliding-indicator");
   subcategoryFiltersBar.replaceChildren();
+
+  const slidingIndicator = makeElement("span", "subcategory-sliding-indicator");
+  slidingIndicator.id = "subcategory-sliding-indicator";
+  slidingIndicator.setAttribute("aria-hidden", "true");
+  subcategoryFiltersBar.append(slidingIndicator);
+
   const totalBrandBaseIds = new Set(brandProducts.map((product) => product.baseId)).size;
   const allChip = makeElement(
     "button",
@@ -1170,6 +1220,8 @@ function renderSubcategoryFilters() {
   allChip.dataset.subcategory = "all";
   allChip.setAttribute("aria-pressed", String(activeSubcategory === "all"));
   subcategoryFiltersBar.append(allChip);
+
+  let activeChipEl = activeSubcategory === "all" ? allChip : null;
 
   orderedSubcats.forEach((subcatName) => {
     const count = countsBySubcat.get(subcatName).size;
@@ -1183,9 +1235,15 @@ function renderSubcategoryFilters() {
     chip.dataset.subcategory = subcatName;
     chip.setAttribute("aria-pressed", String(isActive));
     subcategoryFiltersBar.append(chip);
+    if (isActive) {
+      activeChipEl = chip;
+    }
   });
 
   subcategoryFiltersBar.hidden = false;
+  const targetChip = activeChipEl || allChip;
+  moveSubcategoryIndicator(targetChip, true);
+  requestAnimationFrame(() => moveSubcategoryIndicator(targetChip, true));
 }
 
 function updateFilterCounts() {
@@ -1996,18 +2054,25 @@ if (subcategoryFiltersBar) {
     activeSubcategory = chip.dataset.subcategory || "all";
     reorderingSectionKey = null;
     shouldFocusSectionTitleInput = false;
-    renderSubcategoryFilters();
+    subcategoryFiltersBar.querySelectorAll("button[data-subcategory]").forEach((btn) => {
+      const isSelected = btn === chip;
+      btn.classList.toggle("is-active", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+    });
+    moveSubcategoryIndicator(chip, false);
     renderMenu();
   });
 }
 
 window.addEventListener("resize", () => {
   moveBrandIndicator(getActiveBrandButton(), true);
+  moveSubcategoryIndicator(getActiveSubcategoryButton(), true);
 });
 
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
     moveBrandIndicator(getActiveBrandButton(), true);
+    moveSubcategoryIndicator(getActiveSubcategoryButton(), true);
   });
 }
 
