@@ -12,6 +12,7 @@ const FIREBASE_CONFIG = {
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v2";
 const BRAND_SUBCATEGORIES_CACHE_KEY = "sawai_brand_subcategories_v1";
 const SECTION_ORDER_CACHE_KEY = "sawai_section_order_v1";
+const SECTION_TITLES_CACHE_KEY = "sawai_section_titles_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
@@ -123,13 +124,17 @@ const ownerProdAvailable = document.querySelector("#owner-prod-available");
 const ownerProductError = document.querySelector("#owner-product-error");
 const cartStorageKey = "sawai-masale-cart-v1";
 
-const menuSections = window.SAWAI_MENU_SECTIONS;
+const BASE_MENU_SECTIONS = Array.isArray(window.SAWAI_MENU_SECTIONS)
+  ? window.SAWAI_MENU_SECTIONS.map((sec) => ({ ...sec }))
+  : [];
+let menuSections = BASE_MENU_SECTIONS.map((sec) => ({ ...sec }));
 let products = [];
 let productById = new Map();
 const productSearchIndex = new Map();
 let isOwnerMode = false;
 let expandedOwnerSizesBaseId = null;
 let reorderingSectionKey = null;
+let shouldFocusSectionTitleInput = false;
 let isCheckoutTransitionRunning = false;
 let firebaseAuth = null;
 let firestoreDb = null;
@@ -344,6 +349,42 @@ function loadInitialSectionOrder() {
 
 let sectionProductOrder = loadInitialSectionOrder();
 
+function normalizeSectionTitlesMap(rawMap) {
+  const next = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return next;
+  Object.entries(rawMap).forEach(([secId, title]) => {
+    const cleanId = String(secId || "").trim();
+    const cleanTitle = String(title || "").trim();
+    if (cleanId && cleanTitle) {
+      next[cleanId] = cleanTitle;
+    }
+  });
+  return next;
+}
+
+function loadInitialSectionTitles() {
+  try {
+    const cached = localStorage.getItem(SECTION_TITLES_CACHE_KEY);
+    if (cached) {
+      return normalizeSectionTitlesMap(JSON.parse(cached));
+    }
+  } catch (error) {
+    console.warn("Could not read cached section titles.", error);
+  }
+  return {};
+}
+
+function applySectionTitleOverrides(baseSections, overrides) {
+  const safeOverrides = normalizeSectionTitlesMap(overrides);
+  return (Array.isArray(baseSections) ? baseSections : []).map((sec) => ({
+    ...sec,
+    label: safeOverrides[sec.id] || sec.label
+  }));
+}
+
+let sectionTitleOverrides = loadInitialSectionTitles();
+menuSections = applySectionTitleOverrides(BASE_MENU_SECTIONS, sectionTitleOverrides);
+
 async function persistBrandSubcategories(nextMap) {
   brandSubcategories = normalizeBrandSubcategoriesMap(nextMap);
   try {
@@ -362,11 +403,12 @@ async function persistBrandSubcategories(nextMap) {
 function resolveDefaultSubcategoryForProduct(brand, menuSection) {
   const brandKey = getBrandCategoryKey(brand);
   if (brandKey !== "Sawai") return "";
-  const sectionObj = Array.isArray(menuSections)
+  const baseObj = BASE_MENU_SECTIONS.find((s) => s.id === menuSection);
+  const liveObj = Array.isArray(menuSections)
     ? menuSections.find((s) => s.id === menuSection)
     : null;
-  if (!sectionObj) return "";
-  return DEFAULT_BRAND_SUBCATEGORIES.Sawai.includes(sectionObj.label) ? sectionObj.label : "";
+  if (!baseObj || !liveObj) return "";
+  return DEFAULT_BRAND_SUBCATEGORIES.Sawai.includes(baseObj.label) ? liveObj.label : "";
 }
 
 function inferBrandFromLegacy(raw, normalizedBaseId, normalizedName, normalizedEnglishName) {
@@ -669,6 +711,7 @@ function setActiveBrand(brandValue, { instant = false } = {}) {
   activeBrand = brandValue;
   activeSubcategory = "all";
   reorderingSectionKey = null;
+  shouldFocusSectionTitleInput = false;
   let activeBtn = null;
   brandFilterButtons.forEach((button) => {
     const isActive = button.dataset.brand === brandValue;
@@ -1216,7 +1259,7 @@ function sortSectionProductsBySpecialOrder(sectionKeyOrLabel, list, orderKey = n
   }
 }
 
-function createSectionMenuCard({ sectionOrderKey, sectionId = "", label, productsList, index }) {
+function createSectionMenuCard({ sectionOrderKey, sectionId = "", brandKey = "all", label, productsList, index }) {
   const isReorderingThis = Boolean(isOwnerMode && reorderingSectionKey === sectionOrderKey);
   const isAnotherReordering = Boolean(isOwnerMode && reorderingSectionKey && reorderingSectionKey !== sectionOrderKey);
 
@@ -1228,10 +1271,51 @@ function createSectionMenuCard({ sectionOrderKey, sectionId = "", label, product
     card.dataset.subcategorySection = label;
   }
   card.dataset.sectionOrderKey = sectionOrderKey;
+  card.dataset.sectionLabel = label;
+  card.dataset.sectionBrandKey = brandKey || "all";
 
   const heading = makeElement("div", "card-heading");
   heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
-  heading.append(makeElement("h3", "", label));
+
+  if (isReorderingThis) {
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "section-title-input";
+    titleInput.value = label;
+    titleInput.draggable = false;
+    titleInput.dataset.sectionTitleInput = sectionOrderKey;
+    titleInput.setAttribute("aria-label", "Edit section name");
+    titleInput.setAttribute("onmousedown", "event.stopPropagation()");
+    titleInput.setAttribute("ontouchstart", "event.stopPropagation()");
+    titleInput.setAttribute("onclick", "event.stopPropagation()");
+    titleInput.addEventListener("dragstart", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    titleInput.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const doneBtn = card.querySelector("button[data-section-edit]");
+        if (doneBtn && !doneBtn.disabled) {
+          doneBtn.click();
+        }
+      }
+    });
+    heading.append(titleInput);
+
+    if (shouldFocusSectionTitleInput) {
+      shouldFocusSectionTitleInput = false;
+      setTimeout(() => {
+        if (document.body.contains(titleInput)) {
+          titleInput.focus({ preventScroll: true });
+          titleInput.select();
+        }
+      }, 45);
+    }
+  } else {
+    heading.append(makeElement("h3", "", label));
+  }
 
   if (isOwnerMode) {
     const editOrderBtn = makeElement(
@@ -1243,7 +1327,7 @@ function createSectionMenuCard({ sectionOrderKey, sectionId = "", label, product
     editOrderBtn.disabled = isAnotherReordering;
     editOrderBtn.dataset.sectionEdit = sectionOrderKey;
     editOrderBtn.setAttribute("aria-pressed", String(isReorderingThis));
-    editOrderBtn.title = isReorderingThis ? "Finish reordering section" : `Reorder items in ${label}`;
+    editOrderBtn.title = isReorderingThis ? "Finish editing section" : `Edit or reorder ${label}`;
     heading.append(editOrderBtn);
   }
   card.append(heading);
@@ -1252,7 +1336,7 @@ function createSectionMenuCard({ sectionOrderKey, sectionId = "", label, product
     const hint = makeElement(
       "p",
       "section-reorder-hint",
-      "Drag cards using ⋮⋮ or tap ▲ / ▼ to reorder, then click Done ✓"
+      "Edit section name above, drag cards using ⋮⋮ or tap ▲ / ▼ to reorder, then click Done ✓"
     );
     card.append(hint);
   }
@@ -1335,9 +1419,14 @@ function renderMenu() {
     orderedSubcatNames.forEach((subcatName, idx) => {
       const listProducts = withSubcat.get(subcatName);
       const orderKey = getSectionOrderKey(subcatName, brandKey);
+      const matchingMenuSec = brandKey === "Sawai"
+        ? menuSections.find((sec) => sec.label === subcatName)
+        : null;
       sortSectionProductsBySpecialOrder(subcatName, listProducts, orderKey);
       menuGrid.append(createSectionMenuCard({
         sectionOrderKey: orderKey,
+        sectionId: matchingMenuSec ? matchingMenuSec.id : "",
+        brandKey,
         label: subcatName,
         productsList: listProducts,
         index: idx
@@ -1365,6 +1454,7 @@ function renderMenu() {
       menuGrid.append(createSectionMenuCard({
         sectionOrderKey: orderKey,
         sectionId: section.id,
+        brandKey: "all",
         label: section.label,
         productsList: sectionProducts,
         index
@@ -1806,6 +1896,7 @@ if (menuSearchInput) {
   menuSearchInput.addEventListener("input", (event) => {
     searchQuery = event.target.value.trim().toLowerCase();
     reorderingSectionKey = null;
+    shouldFocusSectionTitleInput = false;
     renderMenu();
   });
 }
@@ -1904,6 +1995,7 @@ if (subcategoryFiltersBar) {
     if (!chip) return;
     activeSubcategory = chip.dataset.subcategory || "all";
     reorderingSectionKey = null;
+    shouldFocusSectionTitleInput = false;
     renderSubcategoryFilters();
     renderMenu();
   });
@@ -2234,24 +2326,167 @@ function setupSectionReorderDragAndTouch() {
 
 setupSectionReorderDragAndTouch();
 
+async function saveSectionEditAndReorder(card, targetOrderKey) {
+  if (!card || !targetOrderKey) return;
+  const listEl = card.querySelector(".menu-product-list");
+  const titleInput = card.querySelector(".section-title-input");
+  const oldLabel = String(card.dataset.sectionLabel || "").trim();
+  const sectionId = String(card.dataset.menuSection || "").trim();
+  const brandKey = String(card.dataset.sectionBrandKey || "all").trim();
+  const newLabel = titleInput ? titleInput.value.trim() : oldLabel;
+  const didRename = Boolean(newLabel && oldLabel && newLabel !== oldLabel);
+
+  let finalOrderKey = targetOrderKey;
+  const updatedProductSubcats = [];
+
+  if (didRename) {
+    const matchedSection = sectionId
+      ? menuSections.find((sec) => sec.id === sectionId)
+      : ((brandKey === "all" || brandKey === "Sawai")
+        ? menuSections.find((sec) => sec.label === oldLabel)
+        : null);
+
+    if (matchedSection) {
+      sectionTitleOverrides = {
+        ...sectionTitleOverrides,
+        [matchedSection.id]: newLabel
+      };
+      menuSections = applySectionTitleOverrides(BASE_MENU_SECTIONS, sectionTitleOverrides);
+      try {
+        localStorage.setItem(SECTION_TITLES_CACHE_KEY, JSON.stringify(sectionTitleOverrides));
+      } catch (error) {
+        console.warn("Could not cache section titles locally.", error);
+      }
+    }
+
+    const affectedBrands = new Set();
+    if (brandKey && brandKey !== "all") {
+      affectedBrands.add(brandKey);
+    }
+
+    const nextProducts = products.map((item) => {
+      const itemSubcat = String(item.subcategory || "").trim();
+      const itemBrandKey = getBrandCategoryKey(item.brand);
+      const belongsToSection = (brandKey === "all" && matchedSection)
+        ? (item.menuSection === matchedSection.id || itemSubcat === oldLabel)
+        : (brandKey !== "all"
+          ? (itemBrandKey === brandKey && itemSubcat === oldLabel)
+          : (itemSubcat === oldLabel));
+      if (!belongsToSection) return item;
+      affectedBrands.add(itemBrandKey);
+      updatedProductSubcats.push({ id: item.id, subcategory: newLabel });
+      return { ...item, subcategory: newLabel };
+    });
+
+    if (matchedSection && affectedBrands.size === 0) {
+      affectedBrands.add("Sawai");
+    }
+
+    const nextSubcatMap = {};
+    ASSIGNABLE_BRAND_KEYS.forEach((bKey) => {
+      const existingList = Array.isArray(brandSubcategories[bKey]) ? [...brandSubcategories[bKey]] : [];
+      const hasOld = existingList.some((entry) => entry === oldLabel);
+      const shouldUpdateBrand = (brandKey === "all" && (hasOld || affectedBrands.has(bKey)))
+        || (bKey === brandKey);
+      if (shouldUpdateBrand) {
+        const replaced = existingList.map((entry) => (entry === oldLabel ? newLabel : entry));
+        if (!hasOld && affectedBrands.has(bKey) && !replaced.includes(newLabel)) {
+          replaced.push(newLabel);
+        }
+        nextSubcatMap[bKey] = replaced;
+      } else {
+        nextSubcatMap[bKey] = existingList;
+      }
+    });
+    brandSubcategories = normalizeBrandSubcategoriesMap(nextSubcatMap);
+    try {
+      localStorage.setItem(BRAND_SUBCATEGORIES_CACHE_KEY, JSON.stringify(brandSubcategories));
+    } catch (error) {
+      console.warn("Could not cache renamed sub-category locally.", error);
+    }
+
+    if (activeSubcategory === oldLabel) {
+      activeSubcategory = newLabel;
+    }
+
+    finalOrderKey = getSectionOrderKey(matchedSection ? matchedSection.id : newLabel, brandKey);
+    if (finalOrderKey !== targetOrderKey && sectionProductOrder[targetOrderKey]) {
+      const nextOrderMap = { ...sectionProductOrder, [finalOrderKey]: sectionProductOrder[targetOrderKey] };
+      delete nextOrderMap[targetOrderKey];
+      sectionProductOrder = nextOrderMap;
+    }
+
+    if (updatedProductSubcats.length > 0) {
+      rebuildCatalogIndexes(nextProducts);
+      try {
+        localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+      } catch (error) {
+        console.warn("Could not cache renamed section products locally.", error);
+      }
+    }
+
+    if (ownerProdCategory) {
+      const currentModalSub = ownerProdSubcategory && ownerProdSubcategory.value === oldLabel
+        ? newLabel
+        : (ownerProdSubcategory ? ownerProdSubcategory.value : "");
+      populateOwnerSubcategoryControls(ownerProdCategory.value, currentModalSub);
+    }
+  }
+
+  await saveSectionReorder(finalOrderKey, listEl, { showToast: false });
+
+  if (didRename && firestoreDb) {
+    try {
+      await firestoreDb
+        .collection("settings")
+        .doc("shopInfo")
+        .set(
+          {
+            brandSubcategories,
+            sectionTitles: sectionTitleOverrides,
+            sectionProductOrder
+          },
+          { merge: true }
+        );
+
+      const collectionRef = firestoreDb.collection("products");
+      for (let i = 0; i < updatedProductSubcats.length; i += 400) {
+        const batch = firestoreDb.batch();
+        updatedProductSubcats.slice(i, i + 400).forEach(({ id, subcategory }) => {
+          batch.set(collectionRef.doc(id), { subcategory }, { merge: true });
+        });
+        await batch.commit();
+      }
+    } catch (error) {
+      console.error("Failed to persist renamed section to Firestore.", error);
+      showMenuStatus("Could not save section rename to Firestore. Check permissions.");
+      return;
+    }
+  }
+
+  showStoreToast(didRename ? "Section updated! ✓" : "Order saved! ✓");
+}
+
 menuGrid.addEventListener("click", async (event) => {
   const sectionEditButton = event.target.closest("button[data-section-edit]");
   if (sectionEditButton && isOwnerMode) {
     const targetOrderKey = sectionEditButton.dataset.sectionEdit;
     if (reorderingSectionKey === targetOrderKey) {
       const card = sectionEditButton.closest(".menu-card");
-      const listEl = card && card.querySelector(".menu-product-list");
       sectionEditButton.disabled = true;
       try {
-        await saveSectionReorder(targetOrderKey, listEl, { showToast: true });
+        await saveSectionEditAndReorder(card, targetOrderKey);
       } finally {
         sectionEditButton.disabled = false;
       }
       reorderingSectionKey = null;
+      shouldFocusSectionTitleInput = false;
+      renderSubcategoryFilters();
       renderMenu();
     } else if (!reorderingSectionKey) {
       expandedOwnerSizesBaseId = null;
       reorderingSectionKey = targetOrderKey;
+      shouldFocusSectionTitleInput = true;
       renderMenu();
     }
     return;
@@ -2861,7 +3096,9 @@ function applyCatalogUpdate(nextProducts) {
     saveCart();
   }
   updateFilterCounts();
-  renderMenu();
+  if (!reorderingSectionKey) {
+    renderMenu();
+  }
   renderCart();
 }
 
@@ -4221,6 +4458,23 @@ function initFirebaseStorefront() {
         applyShopNoteUpdate(nextNote);
       }
 
+      if (Object.prototype.hasOwnProperty.call(data, "sectionTitles") && data.sectionTitles && typeof data.sectionTitles === "object") {
+        sectionTitleOverrides = normalizeSectionTitlesMap(data.sectionTitles);
+        menuSections = applySectionTitleOverrides(BASE_MENU_SECTIONS, sectionTitleOverrides);
+        try {
+          localStorage.setItem(SECTION_TITLES_CACHE_KEY, JSON.stringify(sectionTitleOverrides));
+        } catch (error) {
+          console.warn("Could not cache synced section titles.", error);
+        }
+        if (ownerProdCategory && ownerProductModal && ownerProductModal.open) {
+          populateOwnerSubcategoryControls(ownerProdCategory.value, ownerProdSubcategory ? ownerProdSubcategory.value : "");
+        }
+        if (!reorderingSectionKey) {
+          renderSubcategoryFilters();
+          renderMenu();
+        }
+      }
+
       if (Object.prototype.hasOwnProperty.call(data, "brandSubcategories") && data.brandSubcategories) {
         brandSubcategories = normalizeBrandSubcategoriesMap(data.brandSubcategories);
         try {
@@ -4231,8 +4485,10 @@ function initFirebaseStorefront() {
         if (ownerProdCategory && ownerProductModal && ownerProductModal.open) {
           populateOwnerSubcategoryControls(ownerProdCategory.value, ownerProdSubcategory ? ownerProdSubcategory.value : "");
         }
-        renderSubcategoryFilters();
-        renderMenu();
+        if (!reorderingSectionKey) {
+          renderSubcategoryFilters();
+          renderMenu();
+        }
       }
 
       if (Object.prototype.hasOwnProperty.call(data, "sectionProductOrder") && data.sectionProductOrder && typeof data.sectionProductOrder === "object") {
@@ -4257,6 +4513,7 @@ function initFirebaseStorefront() {
     if (!isOwnerMode) {
       expandedOwnerSizesBaseId = null;
       reorderingSectionKey = null;
+      shouldFocusSectionTitleInput = false;
     }
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;

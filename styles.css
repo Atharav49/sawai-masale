@@ -434,6 +434,31 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
 }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 15px; border: 0; border-left: 6px solid var(--red); border-radius: 12px; color: var(--gold); background: var(--ink); box-shadow: 0 4px 12px rgba(23, 21, 18, 0.12); }
 .card-heading h3 { flex: 1; min-width: 0; margin: 0; color: var(--gold-light); font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.35; }
+.section-title-input {
+  flex: 1;
+  min-width: 0;
+  width: 65%;
+  padding: 4px 10px;
+  border: 1.5px solid #d4a537;
+  border-radius: 8px;
+  color: #f4d27a;
+  background: rgba(255, 255, 255, 0.12);
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.section-title-input:focus {
+  outline: none;
+  border-color: #f3c969;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 2px rgba(212, 165, 55, 0.28);
+}
 .section-edit-btn {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1880,6 +1905,7 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   .menu-open-picker { padding: 8px 12px; font-size: 12.5px; }
   .menu-product-picker { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 9px 10px; }
   .section-edit-btn { padding: 4px 10px; font-size: 11px; }
+  .section-title-input { font-size: 15.5px; padding: 4px 8px; }
   .reorder-drag-handle { width: 24px; height: 32px; font-size: 15px; }
   .reorder-arrow-group { gap: 4px; }
   .reorder-arrow-btn { width: 28px; height: 28px; font-size: 11px; }
