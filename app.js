@@ -11,6 +11,7 @@ const FIREBASE_CONFIG = {
 
 const LIVE_CATALOG_CACHE_KEY = "sawai_live_catalog_v2";
 const BRAND_SUBCATEGORIES_CACHE_KEY = "sawai_brand_subcategories_v1";
+const SECTION_ORDER_CACHE_KEY = "sawai_section_order_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
@@ -128,6 +129,7 @@ let productById = new Map();
 const productSearchIndex = new Map();
 let isOwnerMode = false;
 let expandedOwnerSizesBaseId = null;
+let reorderingSectionKey = null;
 let isCheckoutTransitionRunning = false;
 let firebaseAuth = null;
 let firestoreDb = null;
@@ -324,6 +326,23 @@ function loadInitialBrandSubcategories() {
 }
 
 let brandSubcategories = loadInitialBrandSubcategories();
+
+function loadInitialSectionOrder() {
+  try {
+    const cached = localStorage.getItem(SECTION_ORDER_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (error) {
+    console.warn("Could not read cached section order.", error);
+  }
+  return {};
+}
+
+let sectionProductOrder = loadInitialSectionOrder();
 
 async function persistBrandSubcategories(nextMap) {
   brandSubcategories = normalizeBrandSubcategoriesMap(nextMap);
@@ -649,6 +668,7 @@ function moveBrandIndicator(activeButton, instant = false) {
 function setActiveBrand(brandValue, { instant = false } = {}) {
   activeBrand = brandValue;
   activeSubcategory = "all";
+  reorderingSectionKey = null;
   let activeBtn = null;
   brandFilterButtons.forEach((button) => {
     const isActive = button.dataset.brand === brandValue;
@@ -812,9 +832,12 @@ function createCartButtonIconSvg() {
   return svg;
 }
 
-function createMenuProductRow(product) {
-  const row = makeElement("li", "menu-product-row product-card");
+function createMenuProductRow(product, { isReordering = false, isFirst = false, isLast = false } = {}) {
+  const row = makeElement("li", `menu-product-row product-card${isReordering ? " is-reordering" : ""}`);
   row.dataset.baseId = product.baseId;
+  if (isReordering) {
+    row.draggable = true;
+  }
 
   const summary = makeElement("div", "menu-product-summary");
   const availableVariants = product.variants.filter((variant) => variant.available !== false);
@@ -850,7 +873,8 @@ function createMenuProductRow(product) {
   }
   const openButton = makeElement("button", `menu-open-picker${isUnavailable ? " is-out-of-stock" : ""}`);
   openButton.type = "button";
-  openButton.disabled = isUnavailable;
+  openButton.disabled = isUnavailable || isReordering;
+  openButton.hidden = isReordering;
   openButton.dataset.openPicker = product.baseId;
   openButton.setAttribute("aria-expanded", "false");
   openButton.setAttribute("aria-controls", `menu-picker-${product.baseId}`);
@@ -858,7 +882,30 @@ function createMenuProductRow(product) {
     openButton.append(createCartButtonIconSvg());
   }
   openButton.append(makeElement("span", "menu-open-picker-label", isUnavailable ? "Out of Stock" : "Add to Cart"));
-  summary.append(thumbButton, titleGroup, openButton);
+
+  if (isReordering) {
+    const dragHandle = makeElement("span", "reorder-drag-handle", "⋮⋮");
+    dragHandle.title = "Drag to reorder";
+    dragHandle.setAttribute("aria-hidden", "true");
+
+    const arrowGroup = makeElement("div", "reorder-arrow-group");
+    const moveUpBtn = makeElement("button", "reorder-arrow-btn", "▲");
+    moveUpBtn.type = "button";
+    moveUpBtn.dataset.moveDirection = "-1";
+    moveUpBtn.disabled = isFirst;
+    moveUpBtn.setAttribute("aria-label", `Move ${product.name} up`);
+
+    const moveDownBtn = makeElement("button", "reorder-arrow-btn", "▼");
+    moveDownBtn.type = "button";
+    moveDownBtn.dataset.moveDirection = "1";
+    moveDownBtn.disabled = isLast;
+    moveDownBtn.setAttribute("aria-label", `Move ${product.name} down`);
+
+    arrowGroup.append(moveUpBtn, moveDownBtn);
+    summary.append(dragHandle, thumbButton, titleGroup, arrowGroup, openButton);
+  } else {
+    summary.append(thumbButton, titleGroup, openButton);
+  }
 
   const picker = makeElement("div", "menu-product-picker");
   picker.id = `menu-picker-${product.baseId}`;
@@ -905,7 +952,7 @@ function createMenuProductRow(product) {
   picker.append(quantityRow);
 
   row.append(summary);
-  if (isOwnerMode) {
+  if (isOwnerMode && !isReordering) {
     const allInStock = availableVariants.length === product.variants.length;
     const isPartialStock = availableVariants.length > 0 && availableVariants.length < product.variants.length;
     const isDrawerExpanded = expandedOwnerSizesBaseId === product.baseId;
@@ -1102,7 +1149,39 @@ function updateFilterCounts() {
   renderBrandFilters();
 }
 
-function sortSectionProductsBySpecialOrder(sectionId, list) {
+function getSectionOrderKey(labelOrId, brandKey = "all") {
+  const matched = Array.isArray(menuSections)
+    ? menuSections.find((sec) => sec.id === labelOrId || sec.label === labelOrId)
+    : null;
+  if (matched) return matched.label;
+  if (brandKey && brandKey !== "all" && brandKey !== "Sawai") {
+    return `${brandKey}::${labelOrId}`;
+  }
+  return String(labelOrId);
+}
+
+function sortSectionProductsBySpecialOrder(sectionKeyOrLabel, list, orderKey = null) {
+  const resolvedOrderKey = orderKey || getSectionOrderKey(sectionKeyOrLabel);
+  const customOrder = Array.isArray(sectionProductOrder[resolvedOrderKey])
+    ? sectionProductOrder[resolvedOrderKey]
+    : null;
+
+  if (customOrder && customOrder.length > 0) {
+    list.sort((a, b) => {
+      const aIdx = customOrder.indexOf(a.baseId);
+      const bIdx = customOrder.indexOf(b.baseId);
+      if (aIdx !== -1 || bIdx !== -1) {
+        const rankA = aIdx === -1 ? Number.MAX_SAFE_INTEGER : aIdx;
+        const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
+        if (rankA !== rankB) return rankA - rankB;
+      }
+      const sortA = Math.min(...a.variants.map((v) => (Number.isFinite(v.sortOrder) ? v.sortOrder : Number.MAX_SAFE_INTEGER)));
+      const sortB = Math.min(...b.variants.map((v) => (Number.isFinite(v.sortOrder) ? v.sortOrder : Number.MAX_SAFE_INTEGER)));
+      return sortA - sortB;
+    });
+    return;
+  }
+
   const misalOrder = ["kolhapuri-misal", "puneri-misal", "nashik-misal"];
   const vegMasalaOrder = [
     "vegetable-biryani-masala",
@@ -1112,7 +1191,7 @@ function sortSectionProductsBySpecialOrder(sectionId, list) {
     "khandeshi-shevbhaji",
     "mumbai-pavbhaji-masala"
   ];
-  if (sectionId === "misal" || sectionId === "मिसळ मसाला") {
+  if (sectionKeyOrLabel === "misal" || sectionKeyOrLabel === "मिसळ मसाला") {
     list.sort((a, b) => {
       const aIdx = misalOrder.indexOf(a.baseId);
       const bIdx = misalOrder.indexOf(b.baseId);
@@ -1120,7 +1199,7 @@ function sortSectionProductsBySpecialOrder(sectionId, list) {
       const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
       return rankA - rankB;
     });
-  } else if (sectionId === "veg-special" || sectionId === "व्हेज मसाला") {
+  } else if (sectionKeyOrLabel === "veg-special" || sectionKeyOrLabel === "व्हेज मसाला") {
     list.sort((a, b) => {
       const aIdx = vegMasalaOrder.indexOf(a.baseId);
       const bIdx = vegMasalaOrder.indexOf(b.baseId);
@@ -1128,7 +1207,66 @@ function sortSectionProductsBySpecialOrder(sectionId, list) {
       const rankB = bIdx === -1 ? Number.MAX_SAFE_INTEGER : bIdx;
       return rankA - rankB;
     });
+  } else {
+    list.sort((a, b) => {
+      const sortA = Math.min(...a.variants.map((v) => (Number.isFinite(v.sortOrder) ? v.sortOrder : Number.MAX_SAFE_INTEGER)));
+      const sortB = Math.min(...b.variants.map((v) => (Number.isFinite(v.sortOrder) ? v.sortOrder : Number.MAX_SAFE_INTEGER)));
+      return sortA - sortB;
+    });
   }
+}
+
+function createSectionMenuCard({ sectionOrderKey, sectionId = "", label, productsList, index }) {
+  const isReorderingThis = Boolean(isOwnerMode && reorderingSectionKey === sectionOrderKey);
+  const isAnotherReordering = Boolean(isOwnerMode && reorderingSectionKey && reorderingSectionKey !== sectionOrderKey);
+
+  const card = makeElement("article", "menu-card");
+  if (sectionId) {
+    card.id = sectionId;
+    card.dataset.menuSection = sectionId;
+  } else {
+    card.dataset.subcategorySection = label;
+  }
+  card.dataset.sectionOrderKey = sectionOrderKey;
+
+  const heading = makeElement("div", "card-heading");
+  heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
+  heading.append(makeElement("h3", "", label));
+
+  if (isOwnerMode) {
+    const editOrderBtn = makeElement(
+      "button",
+      `section-edit-btn${isReorderingThis ? " is-done" : (isAnotherReordering ? " is-dimmed" : "")}`,
+      isReorderingThis ? "Done ✓" : "✏️ Edit"
+    );
+    editOrderBtn.type = "button";
+    editOrderBtn.disabled = isAnotherReordering;
+    editOrderBtn.dataset.sectionEdit = sectionOrderKey;
+    editOrderBtn.setAttribute("aria-pressed", String(isReorderingThis));
+    editOrderBtn.title = isReorderingThis ? "Finish reordering section" : `Reorder items in ${label}`;
+    heading.append(editOrderBtn);
+  }
+  card.append(heading);
+
+  if (isReorderingThis) {
+    const hint = makeElement(
+      "p",
+      "section-reorder-hint",
+      "Drag cards using ⋮⋮ or tap ▲ / ▼ to reorder, then click Done ✓"
+    );
+    card.append(hint);
+  }
+
+  const list = makeElement("ul", "menu-product-list");
+  productsList.forEach((product, idx) => {
+    list.append(createMenuProductRow(product, {
+      isReordering: isReorderingThis,
+      isFirst: idx === 0,
+      isLast: idx === productsList.length - 1
+    }));
+  });
+  card.append(list);
+  return card;
 }
 
 function renderMenu() {
@@ -1196,18 +1334,14 @@ function renderMenu() {
 
     orderedSubcatNames.forEach((subcatName, idx) => {
       const listProducts = withSubcat.get(subcatName);
-      sortSectionProductsBySpecialOrder(subcatName, listProducts);
-      const card = makeElement("article", "menu-card");
-      card.dataset.subcategorySection = subcatName;
-      const heading = makeElement("div", "card-heading");
-      heading.append(makeElement("span", "card-index", String(idx + 1).padStart(2, "0")));
-      heading.append(makeElement("h3", "", subcatName));
-      card.append(heading);
-
-      const list = makeElement("ul", "menu-product-list");
-      listProducts.forEach((product) => list.append(createMenuProductRow(product)));
-      card.append(list);
-      menuGrid.append(card);
+      const orderKey = getSectionOrderKey(subcatName, brandKey);
+      sortSectionProductsBySpecialOrder(subcatName, listProducts, orderKey);
+      menuGrid.append(createSectionMenuCard({
+        sectionOrderKey: orderKey,
+        label: subcatName,
+        productsList: listProducts,
+        index: idx
+      }));
       visibleSections += 1;
     });
 
@@ -1225,24 +1359,16 @@ function renderMenu() {
       const sectionProducts = [...groupedProducts.values()]
         .filter((product) => product.menuSection === section.id);
       if (sectionProducts.length === 0) return;
-      sortSectionProductsBySpecialOrder(section.id, sectionProducts);
-
-      const card = makeElement("article", "menu-card");
-      card.id = section.id;
-      card.dataset.menuSection = section.id;
-      const heading = makeElement("div", "card-heading");
-      heading.append(makeElement("span", "card-index", String(index + 1).padStart(2, "0")));
-      heading.append(makeElement("h3", "", section.label));
-      card.append(heading);
-
-      const list = makeElement("ul", "menu-product-list");
-      sectionProducts.forEach((product) => {
-        renderedBaseIds.add(product.baseId);
-        list.append(createMenuProductRow(product));
-      });
-
-      card.append(list);
-      menuGrid.append(card);
+      const orderKey = getSectionOrderKey(section.id, "all");
+      sortSectionProductsBySpecialOrder(section.id, sectionProducts, orderKey);
+      sectionProducts.forEach((product) => renderedBaseIds.add(product.baseId));
+      menuGrid.append(createSectionMenuCard({
+        sectionOrderKey: orderKey,
+        sectionId: section.id,
+        label: section.label,
+        productsList: sectionProducts,
+        index
+      }));
       visibleSections += 1;
     });
 
@@ -1908,7 +2034,241 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-menuGrid.addEventListener("click", (event) => {
+function syncReorderArrowButtons(listEl) {
+  if (!listEl) return;
+  const rows = [...listEl.querySelectorAll(".menu-product-row")];
+  rows.forEach((row, idx) => {
+    const upBtn = row.querySelector('button[data-move-direction="-1"]');
+    const downBtn = row.querySelector('button[data-move-direction="1"]');
+    if (upBtn) upBtn.disabled = idx === 0;
+    if (downBtn) downBtn.disabled = idx === rows.length - 1;
+  });
+}
+
+async function saveSectionReorder(sectionOrderKey, listEl, { showToast = false } = {}) {
+  if (!sectionOrderKey || !listEl) return;
+  const orderedBaseIds = [...listEl.querySelectorAll(".menu-product-row")]
+    .map((row) => row.dataset.baseId)
+    .filter(Boolean);
+  if (orderedBaseIds.length === 0) return;
+
+  sectionProductOrder = {
+    ...sectionProductOrder,
+    [sectionOrderKey]: orderedBaseIds
+  };
+  try {
+    localStorage.setItem(SECTION_ORDER_CACHE_KEY, JSON.stringify(sectionProductOrder));
+  } catch (error) {
+    console.warn("Could not cache section order locally.", error);
+  }
+
+  const orderedSet = new Set(orderedBaseIds);
+  const existingSorts = products
+    .filter((item) => orderedSet.has(item.baseId) && Number.isFinite(item.sortOrder))
+    .map((item) => item.sortOrder);
+  const baseSortStart = existingSorts.length > 0 ? Math.min(...existingSorts) : 0;
+
+  const baseIdRank = new Map(orderedBaseIds.map((id, idx) => [id, idx]));
+  const updatedProductSorts = [];
+  const nextProducts = products.map((item) => {
+    if (!baseIdRank.has(item.baseId)) return item;
+    const rank = baseIdRank.get(item.baseId);
+    const sameBaseIndex = products
+      .filter((p) => p.baseId === item.baseId)
+      .findIndex((p) => p.id === item.id);
+    const nextSortOrder = baseSortStart + rank + Math.max(0, sameBaseIndex) * 0.001;
+    updatedProductSorts.push({ id: item.id, sortOrder: nextSortOrder });
+    return { ...item, sortOrder: nextSortOrder };
+  });
+
+  nextProducts.sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id));
+  rebuildCatalogIndexes(nextProducts);
+  try {
+    localStorage.setItem(LIVE_CATALOG_CACHE_KEY, JSON.stringify(nextProducts));
+  } catch (error) {
+    console.warn("Could not cache reordered products.", error);
+  }
+
+  try {
+    if (firestoreDb) {
+      await firestoreDb
+        .collection("settings")
+        .doc("shopInfo")
+        .set({ sectionProductOrder }, { merge: true });
+
+      const collectionRef = firestoreDb.collection("products");
+      for (let i = 0; i < updatedProductSorts.length; i += 400) {
+        const batch = firestoreDb.batch();
+        updatedProductSorts.slice(i, i + 400).forEach(({ id, sortOrder }) => {
+          batch.set(collectionRef.doc(id), { sortOrder }, { merge: true });
+        });
+        await batch.commit();
+      }
+    }
+    if (showToast) {
+      showStoreToast("Order saved! ✓");
+    }
+  } catch (error) {
+    console.error("Failed to save section product order.", error);
+    showMenuStatus("Could not save order to Firestore. Check permissions.");
+  }
+}
+
+function setupSectionReorderDragAndTouch() {
+  if (!menuGrid) return;
+  let draggedRow = null;
+  let activeDragList = null;
+  let activeOrderKey = null;
+
+  menuGrid.addEventListener("dragstart", (event) => {
+    const row = event.target.closest(".menu-product-row.is-reordering");
+    if (!row || !isOwnerMode || !reorderingSectionKey) return;
+    const card = row.closest(".menu-card");
+    draggedRow = row;
+    activeDragList = row.closest(".menu-product-list");
+    activeOrderKey = card ? card.dataset.sectionOrderKey : reorderingSectionKey;
+    row.classList.add("is-dragging");
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", row.dataset.baseId || "");
+    }
+  });
+
+  menuGrid.addEventListener("dragover", (event) => {
+    if (!draggedRow || !activeDragList) return;
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    const targetRow = event.target.closest(".menu-product-row.is-reordering");
+    if (!targetRow || targetRow === draggedRow || targetRow.parentElement !== activeDragList) return;
+
+    const rect = targetRow.getBoundingClientRect();
+    const shouldInsertAfter = event.clientY > rect.top + rect.height / 2;
+    if (shouldInsertAfter) {
+      activeDragList.insertBefore(draggedRow, targetRow.nextSibling);
+    } else {
+      activeDragList.insertBefore(draggedRow, targetRow);
+    }
+  });
+
+  const finishDesktopDrag = () => {
+    if (!draggedRow) return;
+    const listEl = activeDragList;
+    const orderKey = activeOrderKey;
+    draggedRow.classList.remove("is-dragging");
+    draggedRow = null;
+    activeDragList = null;
+    activeOrderKey = null;
+    if (listEl) {
+      syncReorderArrowButtons(listEl);
+      saveSectionReorder(orderKey, listEl, { showToast: false });
+    }
+  };
+
+  menuGrid.addEventListener("drop", (event) => {
+    if (!draggedRow) return;
+    event.preventDefault();
+    finishDesktopDrag();
+  });
+
+  menuGrid.addEventListener("dragend", finishDesktopDrag);
+
+  let touchState = null;
+
+  menuGrid.addEventListener("touchstart", (event) => {
+    const handle = event.target.closest(".reorder-drag-handle");
+    if (!handle || !isOwnerMode || !reorderingSectionKey) return;
+    const row = handle.closest(".menu-product-row.is-reordering");
+    const listEl = row && row.closest(".menu-product-list");
+    const card = row && row.closest(".menu-card");
+    if (!row || !listEl || !card) return;
+
+    event.preventDefault();
+    row.classList.add("is-dragging");
+    touchState = {
+      row,
+      listEl,
+      orderKey: card.dataset.sectionOrderKey
+    };
+  }, { passive: false });
+
+  menuGrid.addEventListener("touchmove", (event) => {
+    if (!touchState || !event.touches || event.touches.length === 0) return;
+    event.preventDefault();
+    const touch = event.touches[0];
+    const siblingRows = [...touchState.listEl.querySelectorAll(".menu-product-row.is-reordering")];
+    for (const candidate of siblingRows) {
+      if (candidate === touchState.row) continue;
+      const rect = candidate.getBoundingClientRect();
+      if (touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
+        const shouldInsertAfter = touch.clientY > rect.top + rect.height / 2;
+        if (shouldInsertAfter) {
+          touchState.listEl.insertBefore(touchState.row, candidate.nextSibling);
+        } else {
+          touchState.listEl.insertBefore(touchState.row, candidate);
+        }
+        break;
+      }
+    }
+  }, { passive: false });
+
+  const finishTouchDrag = () => {
+    if (!touchState) return;
+    const { row, listEl, orderKey } = touchState;
+    touchState = null;
+    row.classList.remove("is-dragging");
+    syncReorderArrowButtons(listEl);
+    saveSectionReorder(orderKey, listEl, { showToast: false });
+  };
+
+  menuGrid.addEventListener("touchend", finishTouchDrag);
+  menuGrid.addEventListener("touchcancel", finishTouchDrag);
+}
+
+setupSectionReorderDragAndTouch();
+
+menuGrid.addEventListener("click", async (event) => {
+  const sectionEditButton = event.target.closest("button[data-section-edit]");
+  if (sectionEditButton && isOwnerMode) {
+    const targetOrderKey = sectionEditButton.dataset.sectionEdit;
+    if (reorderingSectionKey === targetOrderKey) {
+      const card = sectionEditButton.closest(".menu-card");
+      const listEl = card && card.querySelector(".menu-product-list");
+      await saveSectionReorder(targetOrderKey, listEl, { showToast: true });
+      reorderingSectionKey = null;
+      renderMenu();
+    } else if (!reorderingSectionKey) {
+      expandedOwnerSizesBaseId = null;
+      reorderingSectionKey = targetOrderKey;
+      renderMenu();
+    }
+    return;
+  }
+
+  const moveArrowButton = event.target.closest("button[data-move-direction]");
+  if (moveArrowButton && isOwnerMode && reorderingSectionKey) {
+    const row = moveArrowButton.closest(".menu-product-row");
+    const listEl = row && row.closest(".menu-product-list");
+    const card = row && row.closest(".menu-card");
+    if (!row || !listEl || !card) return;
+    const direction = Number(moveArrowButton.dataset.moveDirection);
+    if (direction === -1 && row.previousElementSibling) {
+      listEl.insertBefore(row, row.previousElementSibling);
+    } else if (direction === 1 && row.nextElementSibling) {
+      listEl.insertBefore(row, row.nextElementSibling.nextSibling);
+    } else {
+      return;
+    }
+    syncReorderArrowButtons(listEl);
+    const arrowBtn = row.querySelector(`button[data-move-direction="${direction}"]`);
+    if (arrowBtn && !arrowBtn.disabled) {
+      arrowBtn.focus({ preventScroll: true });
+    }
+    saveSectionReorder(card.dataset.sectionOrderKey, listEl, { showToast: false });
+    return;
+  }
+
   const variantPill = event.target.closest("button[data-owner-toggle-variant]");
   if (variantPill && isOwnerMode) {
     toggleOwnerVariantAvailability(variantPill.dataset.ownerToggleVariant, variantPill);
@@ -1938,7 +2298,7 @@ menuGrid.addEventListener("click", (event) => {
   }
 
   const thumbContainer = event.target.closest(".product-thumb-container, .menu-product-thumb-btn");
-  if (thumbContainer) {
+  if (thumbContainer && !thumbContainer.closest(".is-reordering")) {
     const thumbImg = thumbContainer.querySelector("img");
     if (thumbImg) {
       openImageZoom(thumbImg, thumbContainer);
@@ -3863,6 +4223,18 @@ function initFirebaseStorefront() {
         renderSubcategoryFilters();
         renderMenu();
       }
+
+      if (Object.prototype.hasOwnProperty.call(data, "sectionProductOrder") && data.sectionProductOrder && typeof data.sectionProductOrder === "object") {
+        sectionProductOrder = data.sectionProductOrder;
+        try {
+          localStorage.setItem(SECTION_ORDER_CACHE_KEY, JSON.stringify(sectionProductOrder));
+        } catch (error) {
+          console.warn("Could not cache synced section order.", error);
+        }
+        if (!reorderingSectionKey) {
+          renderMenu();
+        }
+      }
     },
     (error) => {
       console.warn("Firestore shop timing listener fell back to local hours.", error);
@@ -3873,6 +4245,7 @@ function initFirebaseStorefront() {
     isOwnerMode = Boolean(user);
     if (!isOwnerMode) {
       expandedOwnerSizesBaseId = null;
+      reorderingSectionKey = null;
     }
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;

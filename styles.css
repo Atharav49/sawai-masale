@@ -432,8 +432,124 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
 @media (max-width: 620px) {
   .menu-card--direct > .menu-product-list { grid-template-columns: 1fr; }
 }
-.card-heading { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; padding: 10px 15px; border: 0; border-left: 6px solid var(--red); border-radius: 12px; color: var(--gold); background: var(--ink); box-shadow: 0 4px 12px rgba(23, 21, 18, 0.12); }
-.card-heading h3 { flex: 1; margin: 0; color: var(--gold-light); font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.35; }
+.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px 15px; border: 0; border-left: 6px solid var(--red); border-radius: 12px; color: var(--gold); background: var(--ink); box-shadow: 0 4px 12px rgba(23, 21, 18, 0.12); }
+.card-heading h3 { flex: 1; min-width: 0; margin: 0; color: var(--gold-light); font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.35; }
+.section-edit-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 1px solid rgba(243, 201, 105, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 248, 232, 0.08);
+  color: #f3c969;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease, transform 0.14s ease;
+}
+.section-edit-btn:hover:not(:disabled),
+.section-edit-btn:focus-visible:not(:disabled) {
+  border-color: #f3c969;
+  background: rgba(243, 201, 105, 0.2);
+  transform: translateY(-1px);
+}
+.section-edit-btn.is-done {
+  border-color: #259c56;
+  background: #259c56;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 156, 86, 0.35);
+}
+.section-edit-btn.is-done:hover:not(:disabled),
+.section-edit-btn.is-done:focus-visible:not(:disabled) {
+  border-color: #1f8749;
+  background: #1f8749;
+}
+.section-edit-btn.is-dimmed,
+.section-edit-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  transform: none;
+}
+.section-reorder-hint {
+  margin: -4px 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #e6cfa0;
+  border-left: 3px solid #d49b38;
+  border-radius: 10px;
+  background: #fff8ea;
+  color: #6b4c14;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.menu-product-row.product-card.is-reordering,
+.menu-product-row.is-reordering {
+  border: 1.5px dashed #d49b38;
+  background: #fffdf6;
+  user-select: none;
+}
+.menu-product-row.is-dragging {
+  opacity: 0.75;
+  transform: scale(1.02);
+  box-shadow: 0 14px 28px rgba(28, 20, 8, 0.16);
+  border-style: solid;
+  border-color: #d49b38;
+  z-index: 5;
+}
+.reorder-drag-handle {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  border-radius: 8px;
+  color: #8c6b32;
+  background: #f5ebd6;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.reorder-drag-handle:active {
+  cursor: grabbing;
+  background: #ebd8b0;
+}
+.reorder-arrow-group {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.reorder-arrow-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #dfd0b4;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3f3324;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+.reorder-arrow-btn:hover:not(:disabled),
+.reorder-arrow-btn:focus-visible:not(:disabled) {
+  border-color: #1c1408;
+  background: #1c1408;
+  color: #f3c969;
+}
+.reorder-arrow-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 .card-index { display: none; }
 .menu-card ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .menu-product-row.product-card,
