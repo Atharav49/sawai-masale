@@ -16,6 +16,7 @@ const SECTION_TITLES_CACHE_KEY = "sawai_section_titles_v1";
 const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
+const EXECUTIVE_PHONES_CACHE_KEY = "sawai_executive_phones_v1";
 const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
@@ -135,6 +136,8 @@ let isOwnerMode = false;
 let expandedOwnerSizesBaseId = null;
 let reorderingSectionKey = null;
 let shouldFocusSectionTitleInput = false;
+let editingExecutiveKey = null;
+let shouldFocusExecutiveInput = false;
 let isCheckoutTransitionRunning = false;
 let firebaseAuth = null;
 let firestoreDb = null;
@@ -737,12 +740,133 @@ function showMenuStatus(message) {
 }
 
 function formatPhoneDisplay(number) {
-  const nationalNumber = number.startsWith("91") && number.length === 12
-    ? number.slice(2)
-    : null;
+  const cleanDigits = String(number || "").replace(/\D/g, "");
+  const nationalNumber = cleanDigits.startsWith("91") && cleanDigits.length === 12
+    ? cleanDigits.slice(2)
+    : (cleanDigits.length === 10 ? cleanDigits : null);
   return nationalNumber
     ? `+91 ${nationalNumber.slice(0, 5)} ${nationalNumber.slice(5)}`
-    : `+${number}`;
+    : `+${cleanDigits || number}`;
+}
+
+function parseExecutiveIndianMobile(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  if (!/^[6-9]\d{9}$/.test(digits)) return null;
+  return {
+    national10: digits,
+    phone12: `91${digits}`,
+    formatted: `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
+  };
+}
+
+function normalizeExecutivePhonesMap(rawMap) {
+  const next = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return next;
+  Object.entries(rawMap).forEach(([execName, rawPhone]) => {
+    const cleanName = String(execName || "").trim();
+    const parsed = parseExecutiveIndianMobile(rawPhone);
+    if (cleanName && parsed) {
+      next[cleanName] = parsed.phone12;
+    }
+  });
+  return next;
+}
+
+function loadInitialExecutivePhones() {
+  try {
+    const cached = localStorage.getItem(EXECUTIVE_PHONES_CACHE_KEY);
+    if (cached) {
+      return normalizeExecutivePhonesMap(JSON.parse(cached));
+    }
+  } catch (error) {
+    console.warn("Could not read cached executive phone numbers.", error);
+  }
+  return {};
+}
+
+let executivePhonesMap = loadInitialExecutivePhones();
+
+function getResolvedExecutivePhone(exec) {
+  const override = exec && exec.name ? executivePhonesMap[exec.name] : null;
+  if (override) return override;
+  const parsed = exec && exec.phone ? parseExecutiveIndianMobile(exec.phone) : null;
+  return parsed ? parsed.phone12 : String((exec && exec.phone) || "").replace(/\D/g, "");
+}
+
+function syncExecutiveExternalLinks(execName, phone12) {
+  const formatted = formatPhoneDisplay(phone12);
+  document.querySelectorAll("[data-executive-phone]").forEach((el) => {
+    if (el.dataset.executivePhone !== execName) return;
+    if (el.tagName === "A") {
+      el.href = `tel:+${phone12}`;
+    }
+    el.textContent = formatted;
+  });
+  document.querySelectorAll("[data-executive-whatsapp]").forEach((el) => {
+    if (el.dataset.executiveWhatsapp !== execName) return;
+    if (el.tagName === "A") {
+      el.href = `https://wa.me/${phone12}`;
+    }
+  });
+}
+
+async function saveExecutiveMobilePhone(execName, rawValue, saveBtn, errorEl) {
+  const parsed = parseExecutiveIndianMobile(rawValue);
+  if (!parsed) {
+    if (errorEl) {
+      errorEl.textContent = "Enter a valid 10-digit Indian mobile number.";
+      errorEl.hidden = false;
+    }
+    const row = saveBtn ? saveBtn.closest(".contact-executive-row") : null;
+    const inputEl = row ? row.querySelector(".executive-phone-input") : null;
+    if (inputEl) inputEl.focus();
+    return;
+  }
+
+  if (errorEl) {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+
+  const nextMap = {
+    ...executivePhonesMap,
+    [execName]: parsed.phone12
+  };
+  executivePhonesMap = nextMap;
+
+  try {
+    localStorage.setItem(EXECUTIVE_PHONES_CACHE_KEY, JSON.stringify(executivePhonesMap));
+  } catch (error) {
+    console.warn("Could not cache executive phone numbers locally.", error);
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    if (firestoreDb) {
+      await firestoreDb
+        .collection("settings")
+        .doc("shopInfo")
+        .set({ executivePhones: executivePhonesMap }, { merge: true });
+    }
+  } catch (error) {
+    console.error("Failed to save executive mobile number to Firestore.", error);
+    if (errorEl) {
+      errorEl.textContent = "Could not save to Firestore. Check permissions.";
+      errorEl.hidden = false;
+    }
+    if (saveBtn) saveBtn.disabled = false;
+    return;
+  }
+
+  editingExecutiveKey = null;
+  shouldFocusExecutiveInput = false;
+  renderShopExecutives();
+  showStoreToast("Mobile number updated! ✓");
 }
 
 function renderShopExecutives() {
@@ -750,7 +874,8 @@ function renderShopExecutives() {
   if (!container) return;
 
   const executives = Array.isArray(window.SAWAI_SHOP_CONFIG.executives)
-    ? window.SAWAI_SHOP_CONFIG.executives.filter((exec) => exec && exec.name && /^\d{10,15}$/.test(exec.phone))
+    ? window.SAWAI_SHOP_CONFIG.executives
+      .filter((exec) => exec && exec.name && /^\d{10,15}$/.test(getResolvedExecutivePhone(exec)))
     : [];
 
   container.replaceChildren();
@@ -763,6 +888,10 @@ function renderShopExecutives() {
   container.append(makeElement("small", "contact-executives-heading", "Shop Executives"));
 
   executives.forEach((exec) => {
+    const resolvedPhone = getResolvedExecutivePhone(exec);
+    const parsed = parseExecutiveIndianMobile(resolvedPhone);
+    const isEditingThis = Boolean(isOwnerMode && editingExecutiveKey === exec.name);
+
     const row = makeElement("div", "contact-executive-row");
     const info = makeElement("div", "contact-executive-info");
     info.append(makeElement("strong", "", exec.name));
@@ -770,15 +899,116 @@ function renderShopExecutives() {
       info.append(makeElement("small", "", exec.role));
     }
 
-    const actions = makeElement("div", "contact-executive-actions");
-    const phoneLink = makeElement("a", "contact-executive-phone", formatPhoneDisplay(exec.phone));
-    phoneLink.href = `tel:+${exec.phone}`;
+    if (isEditingThis) {
+      const editor = makeElement("div", "executive-phone-editor");
+      const input = document.createElement("input");
+      input.type = "tel";
+      input.className = "executive-phone-input";
+      input.inputMode = "numeric";
+      input.maxLength = 14;
+      input.placeholder = "10-digit mobile";
+      input.value = parsed ? parsed.national10 : resolvedPhone;
+      input.setAttribute("aria-label", `Mobile number for ${exec.name}`);
 
-    actions.append(phoneLink);
-    row.append(info, actions);
+      const saveBtn = makeElement("button", "executive-phone-save-btn", "Save ✓");
+      saveBtn.type = "button";
+      saveBtn.dataset.saveExecutivePhone = exec.name;
+
+      const cancelBtn = makeElement("button", "executive-phone-cancel-btn", "Cancel");
+      cancelBtn.type = "button";
+      cancelBtn.dataset.cancelExecutivePhone = exec.name;
+
+      const errorEl = makeElement("small", "executive-phone-error", "");
+      errorEl.hidden = true;
+
+      input.addEventListener("input", () => {
+        if (!errorEl.hidden) {
+          errorEl.textContent = "";
+          errorEl.hidden = true;
+        }
+      });
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          saveBtn.click();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          cancelBtn.click();
+        }
+      });
+
+      editor.append(input, saveBtn, cancelBtn);
+      row.append(info, editor, errorEl);
+
+      if (shouldFocusExecutiveInput) {
+        shouldFocusExecutiveInput = false;
+        setTimeout(() => {
+          if (document.body.contains(input)) {
+            input.focus({ preventScroll: true });
+            input.select();
+          }
+        }, 20);
+      }
+    } else {
+      const actions = makeElement("div", "contact-executive-actions");
+      const phoneLink = makeElement("a", "contact-executive-phone", formatPhoneDisplay(resolvedPhone));
+      phoneLink.href = `tel:+${resolvedPhone}`;
+      phoneLink.dataset.executivePhoneLink = exec.name;
+      actions.append(phoneLink);
+
+      if (isOwnerMode) {
+        const editBtn = makeElement("button", "executive-edit-phone-btn", "✏️ Edit");
+        editBtn.type = "button";
+        editBtn.dataset.editExecutivePhone = exec.name;
+        editBtn.setAttribute("aria-label", `Edit mobile number for ${exec.name}`);
+        actions.append(editBtn);
+      }
+
+      row.append(info, actions);
+    }
+
     container.append(row);
+    syncExecutiveExternalLinks(exec.name, resolvedPhone);
   });
 }
+
+function setupExecutivePhoneListeners() {
+  const container = document.querySelector("#contact-executives");
+  if (!container) return;
+
+  container.addEventListener("click", (event) => {
+    if (!isOwnerMode) return;
+
+    const editBtn = event.target.closest("button[data-edit-executive-phone]");
+    if (editBtn) {
+      editingExecutiveKey = editBtn.dataset.editExecutivePhone || null;
+      shouldFocusExecutiveInput = true;
+      renderShopExecutives();
+      return;
+    }
+
+    const cancelBtn = event.target.closest("button[data-cancel-executive-phone]");
+    if (cancelBtn) {
+      editingExecutiveKey = null;
+      shouldFocusExecutiveInput = false;
+      renderShopExecutives();
+      return;
+    }
+
+    const saveBtn = event.target.closest("button[data-save-executive-phone]");
+    if (saveBtn) {
+      const execName = saveBtn.dataset.saveExecutivePhone;
+      const row = saveBtn.closest(".contact-executive-row");
+      const inputEl = row ? row.querySelector(".executive-phone-input") : null;
+      const errorEl = row ? row.querySelector(".executive-phone-error") : null;
+      if (execName && inputEl) {
+        saveExecutiveMobilePhone(execName, inputEl.value, saveBtn, errorEl);
+      }
+    }
+  });
+}
+
+setupExecutivePhoneListeners();
 
 function configureShopContact() {
   const number = window.SAWAI_SHOP_CONFIG.whatsappNumber;
@@ -4567,6 +4797,18 @@ function initFirebaseStorefront() {
           renderMenu();
         }
       }
+
+      if (Object.prototype.hasOwnProperty.call(data, "executivePhones") && data.executivePhones && typeof data.executivePhones === "object") {
+        executivePhonesMap = normalizeExecutivePhonesMap(data.executivePhones);
+        try {
+          localStorage.setItem(EXECUTIVE_PHONES_CACHE_KEY, JSON.stringify(executivePhonesMap));
+        } catch (error) {
+          console.warn("Could not cache synced executive phone numbers.", error);
+        }
+        if (!editingExecutiveKey) {
+          renderShopExecutives();
+        }
+      }
     },
     (error) => {
       console.warn("Firestore shop timing listener fell back to local hours.", error);
@@ -4579,12 +4821,15 @@ function initFirebaseStorefront() {
       expandedOwnerSizesBaseId = null;
       reorderingSectionKey = null;
       shouldFocusSectionTitleInput = false;
+      editingExecutiveKey = null;
+      shouldFocusExecutiveInput = false;
     }
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
     if (ownerEditNoteInlineBtn) ownerEditNoteInlineBtn.hidden = !isOwnerMode;
     applyShopNoteUpdate(currentShopNote);
+    renderShopExecutives();
     updateInstallButtonVisibility();
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();
