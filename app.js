@@ -1805,6 +1805,7 @@ function renderReview(details) {
 if (menuSearchInput) {
   menuSearchInput.addEventListener("input", (event) => {
     searchQuery = event.target.value.trim().toLowerCase();
+    reorderingSectionKey = null;
     renderMenu();
   });
 }
@@ -1902,6 +1903,7 @@ if (subcategoryFiltersBar) {
     const chip = event.target.closest("button[data-subcategory]");
     if (!chip) return;
     activeSubcategory = chip.dataset.subcategory || "all";
+    reorderingSectionKey = null;
     renderSubcategoryFilters();
     renderMenu();
   });
@@ -2121,6 +2123,10 @@ function setupSectionReorderDragAndTouch() {
   let activeOrderKey = null;
 
   menuGrid.addEventListener("dragstart", (event) => {
+    if (event.target.closest(".reorder-arrow-btn")) {
+      event.preventDefault();
+      return;
+    }
     const row = event.target.closest(".menu-product-row.is-reordering");
     if (!row || !isOwnerMode || !reorderingSectionKey) return;
     const card = row.closest(".menu-card");
@@ -2235,7 +2241,12 @@ menuGrid.addEventListener("click", async (event) => {
     if (reorderingSectionKey === targetOrderKey) {
       const card = sectionEditButton.closest(".menu-card");
       const listEl = card && card.querySelector(".menu-product-list");
-      await saveSectionReorder(targetOrderKey, listEl, { showToast: true });
+      sectionEditButton.disabled = true;
+      try {
+        await saveSectionReorder(targetOrderKey, listEl, { showToast: true });
+      } finally {
+        sectionEditButton.disabled = false;
+      }
       reorderingSectionKey = null;
       renderMenu();
     } else if (!reorderingSectionKey) {

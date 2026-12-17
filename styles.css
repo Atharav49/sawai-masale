@@ -1879,6 +1879,10 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   .menu-product-en { font-size: 12.5px; }
   .menu-open-picker { padding: 8px 12px; font-size: 12.5px; }
   .menu-product-picker { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 9px 10px; }
+  .section-edit-btn { padding: 4px 10px; font-size: 11px; }
+  .reorder-drag-handle { width: 24px; height: 32px; font-size: 15px; }
+  .reorder-arrow-group { gap: 4px; }
+  .reorder-arrow-btn { width: 28px; height: 28px; font-size: 11px; }
   .about-section { padding: 38px 0; }
   .about-inner { grid-template-columns: 1fr; gap: 17px; }
   .about-seal { display: none; }
