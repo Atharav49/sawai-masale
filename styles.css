@@ -3650,6 +3650,43 @@ body.is-owner-mode .site-header {
   font-size: 13.5px;
   line-height: 1.65;
 }
+.recipes-tools {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.recipes-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 480px);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #dfd2b9;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #6b6154;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.recipes-search:focus-within {
+  border-color: #d49b38;
+  box-shadow: 0 0 0 3px rgba(212, 155, 56, 0.16);
+}
+.recipes-search svg {
+  flex: 0 0 auto;
+}
+.recipes-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #17140e;
+  font: inherit;
+  font-size: 13.5px;
+}
+.recipes-search input:focus {
+  outline: none;
+}
 .recipes-filter-bar {
   display: flex;
   flex-wrap: nowrap;
@@ -3660,7 +3697,7 @@ body.is-owner-mode .site-header {
   overflow-x: auto;
   white-space: nowrap;
   padding: 4px;
-  margin-bottom: 22px;
+  margin-bottom: 0;
   border: 1px solid #e6dfd1;
   border-radius: 9999px;
   background: #f5f2e9;
@@ -3954,6 +3991,28 @@ body.is-owner-mode .site-header {
 .recipe-ingredients-list li + li,
 .recipe-steps-list li + li {
   margin-top: 6px;
+}
+.recipe-vatan-section {
+  border-left: 3px solid #d49b38;
+  background: #faf5ea;
+}
+.recipe-note-box {
+  margin-top: 16px;
+  padding: 12px 15px;
+  border: 1px solid #e4d4b3;
+  border-left: 4px solid #d49b38;
+  border-radius: 12px;
+  background: #f5f2e9;
+}
+.recipe-note-box[hidden] {
+  display: none;
+}
+.recipe-note-text {
+  margin: 0;
+  color: #3d3019;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 500;
 }
 .recipe-detail-actions {
   display: flex;

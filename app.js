@@ -17,7 +17,7 @@ const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
 const EXECUTIVE_PHONES_CACHE_KEY = "sawai_executive_phones_v1";
-const RECIPES_CACHE_KEY = "sawai_recipes_v1";
+const RECIPES_CACHE_KEY = "sawai_recipes_v2";
 const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
@@ -4836,13 +4836,25 @@ function initFirebaseStorefront() {
       }
 
       if (Object.prototype.hasOwnProperty.call(data, "recipes") && Array.isArray(data.recipes)) {
-        recipesList = normalizeRecipesList(data.recipes);
-        try {
-          localStorage.setItem(RECIPES_CACHE_KEY, JSON.stringify(recipesList));
-        } catch (error) {
-          console.warn("Could not cache synced recipes.", error);
+        const legacyTempIds = new Set([
+          "recipe-kolhapuri-misal",
+          "recipe-veg-handi",
+          "recipe-saoji-mutton",
+          "recipe-varhadi-chicken"
+        ]);
+        const isOnlyLegacyTempSeed = data.recipes.length > 0 &&
+          data.recipes.length <= 4 &&
+          data.recipes.every((entry) => entry && legacyTempIds.has(String(entry.id || "")));
+        if (!isOnlyLegacyTempSeed) {
+          recipesList = normalizeRecipesList(data.recipes);
+          try {
+            localStorage.setItem(RECIPES_CACHE_KEY, JSON.stringify(recipesList));
+          } catch (error) {
+            console.warn("Could not cache synced recipes.", error);
+          }
+          renderRecipesFilterCounts();
+          renderRecipesGrid();
         }
-        renderRecipesGrid();
       }
     },
     (error) => {
@@ -4999,125 +5011,34 @@ window.addEventListener("appinstalled", () => {
 });
 
 
-const DEFAULT_RECIPES = Object.freeze([
-  {
-    id: "recipe-kolhapuri-misal",
-    marathiTitle: "कोल्हापुरी मिसळ",
-    englishTitle: "Kolhapuri Misal",
-    category: "Misal & Snacks",
-    prepTime: "35 mins",
-    linkedProductBaseId: "kolhapuri-misal",
-    linkedLabel: "मिसळ मसाला",
-    image: "assets/products/kolhapuri-misal-rassa-masala.jpg",
-    ingredients: [
-      "2 cups sprouted matki (moth beans)",
-      "2 tbsp Sawai Kolhapuri Misal Rassa Masala",
-      "2 finely chopped onions and 1 chopped tomato",
-      "1 tbsp ginger-garlic paste",
-      "1/2 tsp turmeric powder and salt to taste",
-      "3 tbsp cooking oil",
-      "Farsan, chopped onion, fresh coriander and pav for serving"
-    ],
-    steps: [
-      "Boil sprouted matki with turmeric powder, a pinch of salt and enough water until tender.",
-      "Heat oil in a kadhai, saute chopped onions until golden, then add ginger-garlic paste and tomato.",
-      "Add Sawai Kolhapuri Misal Rassa Masala and saute on low flame for 1 to 2 minutes until aromatic.",
-      "Pour in the cooked matki along with hot water and simmer for 10 minutes to prepare a rich spicy kat.",
-      "Serve hot topped with crispy farsan, chopped onion, coriander and fresh ladi pav."
-    ]
-  },
-  {
-    id: "recipe-veg-handi",
-    marathiTitle: "व्हेज हांडी",
-    englishTitle: "Veg Handi",
-    category: "Veg",
-    prepTime: "40 mins",
-    linkedProductBaseId: "vegetable-biryani-masala",
-    linkedLabel: "व्हेज मसाला",
-    image: "assets/products/veg-biryani-masala.jpg",
-    ingredients: [
-      "2 cups mixed vegetables (carrot, French beans, cauliflower, green peas, paneer cubes)",
-      "2 tbsp Sawai Veg Masala",
-      "2 sliced onions and 2 pureed tomatoes",
-      "10 soaked cashews ground to a smooth paste",
-      "1 tbsp ginger-garlic paste",
-      "2 tbsp oil or butter",
-      "2 tbsp fresh cream, chopped coriander and salt to taste"
-    ],
-    steps: [
-      "Blanch the mixed vegetables lightly in salted water and keep aside with paneer cubes.",
-      "Heat oil and butter in a heavy handi, saute sliced onions till golden, then add ginger-garlic paste and tomato puree.",
-      "Stir in Sawai Veg Masala and cook until oil separates from the gravy base.",
-      "Mix in cashew paste, vegetables, paneer, salt and warm water, then simmer covered for 8 to 10 minutes.",
-      "Finish with fresh cream and coriander leaves and serve hot with naan or jeera rice."
-    ]
-  },
-  {
-    id: "recipe-saoji-mutton",
-    marathiTitle: "सावजी मटण",
-    englishTitle: "Saoji Mutton",
-    category: "Non-Veg",
-    prepTime: "55 mins",
-    linkedProductBaseId: "savji-mutton-rassa",
-    linkedLabel: "सावजी मसाले",
-    image: "assets/products/saoji-mutton-rassa-masala.jpg",
-    ingredients: [
-      "500 gm bone-in tender mutton pieces",
-      "3 tbsp Sawai Saoji Mutton Rassa Masala",
-      "2 thinly sliced onions and 1/2 cup dry grated coconut",
-      "1.5 tbsp ginger-garlic-coriander paste",
-      "1/2 tsp turmeric powder and salt to taste",
-      "4 tbsp oil and fresh coriander leaves"
-    ],
-    steps: [
-      "Marinate mutton with turmeric, salt and half the ginger-garlic paste, then pressure cook with water until tender.",
-      "Dry roast sliced onions and grated coconut until deep brown, then grind into a smooth paste.",
-      "Heat oil in a heavy pan, saute remaining ginger-garlic paste and the roasted onion-coconut paste.",
-      "Add Sawai Saoji Mutton Rassa Masala, cook for 2 minutes, and add the cooked mutton along with stock.",
-      "Simmer on low heat for 12 to 15 minutes until rich oil surfaces, garnish with coriander and serve with bhakri."
-    ]
-  },
-  {
-    id: "recipe-varhadi-chicken",
-    marathiTitle: "वऱ्हाडी चिकन",
-    englishTitle: "Varhadi Chicken",
-    category: "Non-Veg",
-    prepTime: "45 mins",
-    linkedProductBaseId: "varhadi-chicken-rassa",
-    linkedLabel: "वऱ्हाडी मसाले",
-    image: "assets/products/varhadi-chicken-rassa-masala.jpg",
-    ingredients: [
-      "500 gm curry-cut chicken",
-      "3 tbsp Sawai Varhadi Chicken Rassa Masala",
-      "2 onions roasted and ground with 2 tbsp dry coconut",
-      "1.5 tbsp ginger-garlic paste",
-      "1/2 tsp turmeric powder and salt to taste",
-      "3 tbsp cooking oil and fresh coriander"
-    ],
-    steps: [
-      "Marinate chicken pieces with turmeric powder, salt and 1 tsp ginger-garlic paste for 20 minutes.",
-      "Heat oil in a kadhai and saute the remaining ginger-garlic paste with the roasted onion-coconut paste.",
-      "Add Sawai Varhadi Chicken Rassa Masala and stir well on low flame until aromatic.",
-      "Add marinated chicken, sear for 5 minutes, and pour hot water to adjust curry consistency.",
-      "Cover and simmer for 18 to 20 minutes until chicken is tender, garnish with coriander and serve hot."
-    ]
-  }
-]);
+const DEFAULT_RECIPES = Array.isArray(window.SAWAI_RECIPES) ? window.SAWAI_RECIPES : [];
 
 const VALID_RECIPE_CATEGORIES = new Set(["Veg", "Non-Veg", "Misal & Snacks"]);
 
+function normalizeMasalaMatchKey(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/ू/g, "ु")
+    .replace(/ी/g, "ि")
+    .replace(/रस्सा/g, "")
+    .replace(/मसाला/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .trim();
+}
+
 function normalizeRecipeEntry(raw, fallbackIndex = 0) {
   if (!raw || typeof raw !== "object") return null;
-  const marathiTitle = String(raw.marathiTitle || raw.titleMarathi || raw.name || "").trim();
-  const englishTitle = String(raw.englishTitle || raw.titleEnglish || raw.title || "").trim();
-  if (!marathiTitle && !englishTitle) return null;
+  const titleMr = String(raw.titleMr || raw.marathiTitle || raw.titleMarathi || raw.name || "").trim();
+  const titleEn = String(raw.titleEn || raw.englishTitle || raw.titleEnglish || raw.title || "").trim();
+  if (!titleMr && !titleEn) return null;
 
   const rawCategory = String(raw.category || "").trim();
   const category = VALID_RECIPE_CATEGORIES.has(rawCategory) ? rawCategory : "Veg";
-  const prepTime = String(raw.prepTime || "30 mins").trim() || "30 mins";
+  const prepTime = String(raw.prepTime || "").trim();
+  const masalaName = String(raw.masalaName || raw.linkedLabel || "").trim();
   const linkedProductBaseId = String(raw.linkedProductBaseId || "").trim();
-  const linkedLabel = String(raw.linkedLabel || "").trim();
   const image = String(raw.image || "").trim();
+  const note = String(raw.note || "").trim();
 
   const normalizeLines = (value) => {
     if (Array.isArray(value)) {
@@ -5130,20 +5051,28 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
   };
 
   const ingredients = normalizeLines(raw.ingredients);
+  const vatanSteps = normalizeLines(raw.vatanSteps);
   const steps = normalizeLines(raw.steps);
-  const id = String(raw.id || `recipe-${fallbackIndex}-${Date.now().toString(36)}`).trim();
+  const rawId = raw.id !== undefined && raw.id !== null && String(raw.id).trim()
+    ? raw.id
+    : `recipe-${fallbackIndex + 1}-${Date.now().toString(36)}`;
+  const id = String(rawId).trim();
 
   return {
     id,
-    marathiTitle: marathiTitle || englishTitle,
-    englishTitle: englishTitle || marathiTitle,
+    titleMr: titleMr || titleEn,
+    titleEn: titleEn || titleMr,
+    marathiTitle: titleMr || titleEn,
+    englishTitle: titleEn || titleMr,
+    masalaName,
+    linkedProductBaseId,
     category,
     prepTime,
-    linkedProductBaseId,
-    linkedLabel,
     image,
     ingredients,
-    steps
+    vatanSteps,
+    steps,
+    note
   };
 }
 
@@ -5164,6 +5093,11 @@ function normalizeRecipesList(rawList) {
 
 function loadInitialRecipes() {
   try {
+    localStorage.removeItem("sawai_recipes_v1");
+  } catch (error) {
+    // Ignore storage removal errors
+  }
+  try {
     const cached = localStorage.getItem(RECIPES_CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
@@ -5179,6 +5113,7 @@ function loadInitialRecipes() {
 
 let recipesList = loadInitialRecipes();
 let activeRecipeCategory = "all";
+let recipeSearchQuery = "";
 let activeRecipeDetailId = null;
 let editingRecipeId = null;
 let savedRecipesScrollY = 0;
@@ -5189,6 +5124,7 @@ const recipesOverlay = document.querySelector("#recipes-overlay");
 const recipesBackBtn = document.querySelector("#recipes-back-btn");
 const recipesAddBtn = document.querySelector("#recipes-add-btn");
 const recipesCartBtn = document.querySelector("#recipes-cart-btn");
+const recipesSearchInput = document.querySelector("#recipes-search-input");
 const recipesFilterBar = document.querySelector("#recipes-filter-bar");
 const recipesGrid = document.querySelector("#recipes-grid");
 const recipesEmptyMsg = document.querySelector("#recipes-empty-msg");
@@ -5201,7 +5137,11 @@ const recipeDetailMasalaBadge = document.querySelector("#recipe-detail-masala-ba
 const recipeDetailTitle = document.querySelector("#recipe-detail-title");
 const recipeDetailEnTitle = document.querySelector("#recipe-detail-en-title");
 const recipeDetailIngredients = document.querySelector("#recipe-detail-ingredients");
+const recipeDetailVatanSection = document.querySelector("#recipe-detail-vatan-section");
+const recipeDetailVatan = document.querySelector("#recipe-detail-vatan");
 const recipeDetailSteps = document.querySelector("#recipe-detail-steps");
+const recipeDetailNoteBox = document.querySelector("#recipe-detail-note-box");
+const recipeDetailNote = document.querySelector("#recipe-detail-note");
 const recipeAddMasalaBtn = document.querySelector("#recipe-add-masala-btn");
 const recipeShareWhatsappBtn = document.querySelector("#recipe-share-whatsapp-btn");
 const recipeDetailCloseBtn = document.querySelector("#recipe-detail-close-btn");
@@ -5216,7 +5156,9 @@ const recipeInputPreptime = document.querySelector("#recipe-input-preptime");
 const recipeInputProduct = document.querySelector("#recipe-input-product");
 const recipeInputImage = document.querySelector("#recipe-input-image");
 const recipeInputIngredients = document.querySelector("#recipe-input-ingredients");
+const recipeInputVatan = document.querySelector("#recipe-input-vatan");
 const recipeInputSteps = document.querySelector("#recipe-input-steps");
+const recipeInputNote = document.querySelector("#recipe-input-note");
 const recipeFormError = document.querySelector("#recipe-form-error");
 const recipeFormCancelBtn = document.querySelector("#recipe-form-cancel-btn");
 const recipeFormCloseBtn = document.querySelector("#recipe-form-close-btn");
@@ -5229,19 +5171,33 @@ function resolveRecipeLinkedProduct(recipe) {
     ? products.filter((item) => item.baseId === baseId)
     : [];
 
-  if (matching.length === 0 && recipe.linkedLabel) {
+  const targetMasalaName = String(recipe.masalaName || "").trim();
+  if (matching.length === 0 && targetMasalaName) {
+    const exactLower = targetMasalaName.toLowerCase();
+    matching = products.filter((item) => String(item.name || "").trim().toLowerCase() === exactLower);
+    if (matching.length === 0) {
+      const normalizedTargetKey = normalizeMasalaMatchKey(targetMasalaName);
+      if (normalizedTargetKey) {
+        matching = products.filter((item) => {
+          const itemKey = normalizeMasalaMatchKey(item.name);
+          return itemKey === normalizedTargetKey || (itemKey.length > 6 && itemKey.includes(normalizedTargetKey));
+        });
+      }
+    }
+  }
+
+  if (matching.length === 0 && targetMasalaName) {
     const matchedSection = Array.isArray(menuSections)
-      ? menuSections.find((sec) => sec.label === recipe.linkedLabel)
+      ? menuSections.find((sec) => sec.label === targetMasalaName)
       : null;
-    matching = products.filter((item) => (
-      (matchedSection && item.menuSection === matchedSection.id) ||
-      String(item.subcategory || "").trim() === recipe.linkedLabel
-    ));
+    if (matchedSection) {
+      matching = products.filter((item) => item.menuSection === matchedSection.id);
+    }
   }
 
   const baseProduct = matching[0] || null;
   const addVariant = matching.find((item) => item.available !== false) || baseProduct || null;
-  const badgeLabel = (baseProduct && baseProduct.name) || recipe.linkedLabel || "Sawai Masala";
+  const badgeLabel = targetMasalaName || (baseProduct && baseProduct.name) || "Sawai Masala";
   return { baseProduct, addVariant, badgeLabel };
 }
 
@@ -5264,6 +5220,50 @@ function bindRecipeImageFallback(imgEl, srcUrl, altText) {
   imgEl.src = resolvedSrc;
 }
 
+function recipeMatchesSearch(recipe, linked, query) {
+  const cleanQuery = String(query || "").trim();
+  if (!cleanQuery) return true;
+  const tokens = normalizeSearchTokens(cleanQuery, { stripGenericMasala: false });
+  const rawFields = [
+    recipe.titleMr,
+    recipe.titleEn,
+    recipe.masalaName,
+    recipe.category,
+    linked.baseProduct ? linked.baseProduct.name : "",
+    linked.baseProduct ? linked.baseProduct.englishName : "",
+    recipe.ingredients.join(" "),
+    recipe.note || ""
+  ].filter(Boolean).join(" ");
+  const normalizedFields = normalizeSearchTokens(rawFields, { stripGenericMasala: false }).join(" ");
+  const searchable = `${rawFields.toLowerCase()} ${normalizedFields}`;
+  if (tokens.length === 0) {
+    return searchable.includes(cleanQuery.toLowerCase());
+  }
+  return tokens.every((token) => searchable.includes(token));
+}
+
+function renderRecipesFilterCounts() {
+  if (!recipesFilterBar) return;
+  const counts = {
+    all: recipesList.length,
+    Veg: 0,
+    "Non-Veg": 0,
+    "Misal & Snacks": 0
+  };
+  recipesList.forEach((recipe) => {
+    if (Object.prototype.hasOwnProperty.call(counts, recipe.category)) {
+      counts[recipe.category] += 1;
+    }
+  });
+
+  recipesFilterBar.querySelectorAll("button[data-recipe-category]").forEach((btn) => {
+    const key = btn.dataset.recipeCategory;
+    const baseLabel = key === "all" ? "All" : key;
+    const count = Object.prototype.hasOwnProperty.call(counts, key) ? counts[key] : 0;
+    btn.textContent = `${baseLabel} (${count})`;
+  });
+}
+
 async function persistRecipesList(nextRecipes) {
   recipesList = normalizeRecipesList(nextRecipes);
   try {
@@ -5284,10 +5284,15 @@ function renderRecipesGrid() {
   if (recipesAddBtn) {
     recipesAddBtn.hidden = !isOwnerMode;
   }
+  renderRecipesFilterCounts();
 
-  const filtered = recipesList.filter((recipe) => (
-    activeRecipeCategory === "all" || recipe.category === activeRecipeCategory
-  ));
+  const filtered = recipesList.filter((recipe) => {
+    if (activeRecipeCategory !== "all" && recipe.category !== activeRecipeCategory) {
+      return false;
+    }
+    const linked = resolveRecipeLinkedProduct(recipe);
+    return recipeMatchesSearch(recipe, linked, recipeSearchQuery);
+  });
 
   recipesGrid.replaceChildren();
   if (recipesEmptyMsg) {
@@ -5300,7 +5305,7 @@ function renderRecipesGrid() {
     card.tabIndex = 0;
     card.dataset.recipeId = recipe.id;
     card.setAttribute("role", "button");
-    card.setAttribute("aria-label", `${recipe.marathiTitle} (${recipe.englishTitle})`);
+    card.setAttribute("aria-label", `${recipe.titleMr} (${recipe.titleEn})`);
 
     const media = makeElement("div", "recipe-card-media");
     const img = document.createElement("img");
@@ -5308,19 +5313,23 @@ function renderRecipesGrid() {
     bindRecipeImageFallback(
       img,
       getRecipeImageSrc(recipe, linked.baseProduct),
-      `${recipe.marathiTitle} - ${recipe.englishTitle}`
+      `${recipe.titleMr} - ${recipe.titleEn}`
     );
     media.append(img);
     media.append(makeElement("span", "recipe-card-category", recipe.category));
 
     const body = makeElement("div", "recipe-card-body");
     const meta = makeElement("div", "recipe-card-meta");
-    meta.append(makeElement("span", "recipe-prep-time", `Prep: ${recipe.prepTime}`));
+    if (recipe.prepTime) {
+      meta.append(makeElement("span", "recipe-prep-time", `Prep: ${recipe.prepTime}`));
+    }
     meta.append(makeElement("span", "recipe-masala-badge", linked.badgeLabel));
 
     body.append(meta);
-    body.append(makeElement("h3", "recipe-card-title", recipe.marathiTitle));
-    body.append(makeElement("p", "recipe-card-en", recipe.englishTitle));
+    body.append(makeElement("h3", "recipe-card-title", recipe.titleMr));
+    if (recipe.titleEn && recipe.titleEn !== recipe.titleMr) {
+      body.append(makeElement("p", "recipe-card-en", recipe.titleEn));
+    }
 
     if (isOwnerMode) {
       const ownerRow = makeElement("div", "recipe-card-owner-actions");
@@ -5375,7 +5384,7 @@ function closeRecipesOverlay() {
 
 function openRecipeDetailModal(recipeId) {
   if (!recipeDetailModal) return;
-  const recipe = recipesList.find((item) => item.id === recipeId);
+  const recipe = recipesList.find((item) => item.id === String(recipeId));
   if (!recipe) return;
 
   activeRecipeDetailId = recipe.id;
@@ -5384,13 +5393,25 @@ function openRecipeDetailModal(recipeId) {
   bindRecipeImageFallback(
     recipeDetailImg,
     getRecipeImageSrc(recipe, linked.baseProduct),
-    `${recipe.marathiTitle} - ${recipe.englishTitle}`
+    `${recipe.titleMr} - ${recipe.titleEn}`
   );
   if (recipeDetailCategory) recipeDetailCategory.textContent = recipe.category;
-  if (recipeDetailTime) recipeDetailTime.textContent = `Prep: ${recipe.prepTime}`;
+  if (recipeDetailTime) {
+    if (recipe.prepTime) {
+      recipeDetailTime.textContent = `Prep: ${recipe.prepTime}`;
+      recipeDetailTime.hidden = false;
+    } else {
+      recipeDetailTime.textContent = "";
+      recipeDetailTime.hidden = true;
+    }
+  }
   if (recipeDetailMasalaBadge) recipeDetailMasalaBadge.textContent = linked.badgeLabel;
-  if (recipeDetailTitle) recipeDetailTitle.textContent = recipe.marathiTitle;
-  if (recipeDetailEnTitle) recipeDetailEnTitle.textContent = recipe.englishTitle;
+  if (recipeDetailTitle) recipeDetailTitle.textContent = recipe.titleMr;
+  if (recipeDetailEnTitle) {
+    const showEn = Boolean(recipe.titleEn && recipe.titleEn !== recipe.titleMr);
+    recipeDetailEnTitle.textContent = showEn ? recipe.titleEn : "";
+    recipeDetailEnTitle.hidden = !showEn;
+  }
 
   if (recipeDetailIngredients) {
     recipeDetailIngredients.replaceChildren();
@@ -5399,11 +5420,33 @@ function openRecipeDetailModal(recipeId) {
     });
   }
 
+  if (recipeDetailVatanSection && recipeDetailVatan) {
+    recipeDetailVatan.replaceChildren();
+    if (Array.isArray(recipe.vatanSteps) && recipe.vatanSteps.length > 0) {
+      recipe.vatanSteps.forEach((line) => {
+        recipeDetailVatan.append(makeElement("li", "", line));
+      });
+      recipeDetailVatanSection.hidden = false;
+    } else {
+      recipeDetailVatanSection.hidden = true;
+    }
+  }
+
   if (recipeDetailSteps) {
     recipeDetailSteps.replaceChildren();
     recipe.steps.forEach((line) => {
       recipeDetailSteps.append(makeElement("li", "", line));
     });
+  }
+
+  if (recipeDetailNoteBox && recipeDetailNote) {
+    if (recipe.note) {
+      recipeDetailNote.textContent = recipe.note;
+      recipeDetailNoteBox.hidden = false;
+    } else {
+      recipeDetailNote.textContent = "";
+      recipeDetailNoteBox.hidden = true;
+    }
   }
 
   if (recipeAddMasalaBtn) {
@@ -5454,24 +5497,29 @@ function openRecipeFormModal(mode, recipeId = null) {
   }
 
   if (mode === "edit" && recipeId) {
-    const existing = recipesList.find((item) => item.id === recipeId);
+    const existing = recipesList.find((item) => item.id === String(recipeId));
     if (!existing) return;
     editingRecipeId = existing.id;
+    const linked = resolveRecipeLinkedProduct(existing);
     if (recipeFormTitle) recipeFormTitle.textContent = "Edit Recipe";
-    if (recipeInputMarathi) recipeInputMarathi.value = existing.marathiTitle;
-    if (recipeInputEnglish) recipeInputEnglish.value = existing.englishTitle;
+    if (recipeInputMarathi) recipeInputMarathi.value = existing.titleMr;
+    if (recipeInputEnglish) recipeInputEnglish.value = existing.titleEn;
     if (recipeInputCategory) recipeInputCategory.value = existing.category;
-    if (recipeInputPreptime) recipeInputPreptime.value = existing.prepTime;
-    populateRecipeProductOptions(existing.linkedProductBaseId);
+    if (recipeInputPreptime) recipeInputPreptime.value = existing.prepTime || "";
+    populateRecipeProductOptions(existing.linkedProductBaseId || (linked.baseProduct ? linked.baseProduct.baseId : ""));
     if (recipeInputImage) recipeInputImage.value = existing.image || "";
     if (recipeInputIngredients) recipeInputIngredients.value = existing.ingredients.join("\n");
+    if (recipeInputVatan) recipeInputVatan.value = (existing.vatanSteps || []).join("\n");
     if (recipeInputSteps) recipeInputSteps.value = existing.steps.join("\n");
+    if (recipeInputNote) recipeInputNote.value = existing.note || "";
   } else {
     editingRecipeId = null;
     if (recipeFormTitle) recipeFormTitle.textContent = "Add Recipe";
     recipeForm.reset();
     if (recipeInputCategory) recipeInputCategory.value = "Veg";
-    if (recipeInputPreptime) recipeInputPreptime.value = "30 mins";
+    if (recipeInputPreptime) recipeInputPreptime.value = "";
+    if (recipeInputVatan) recipeInputVatan.value = "";
+    if (recipeInputNote) recipeInputNote.value = "";
     populateRecipeProductOptions("");
   }
 
@@ -5489,21 +5537,34 @@ function closeRecipeFormModal() {
 
 function buildRecipeWhatsAppShareText(recipe, linked) {
   const shopUrl = window.location.href.split("#")[0];
-  const ingredientsText = recipe.ingredients.map((item) => `- ${item}`).join("\n");
-  const stepsText = recipe.steps.map((step, idx) => `${idx + 1}. ${step}`).join("\n");
-  return [
-    `*${recipe.marathiTitle} (${recipe.englishTitle})*`,
-    `Category: ${recipe.category} | Prep Time: ${recipe.prepTime}`,
-    `Masala Used: ${linked.badgeLabel}`,
+  const headerLine = recipe.titleEn && recipe.titleEn !== recipe.titleMr
+    ? `*${recipe.titleMr} (${recipe.titleEn})*`
+    : `*${recipe.titleMr}*`;
+  const parts = [
+    headerLine,
+    `मसाला: ${linked.badgeLabel}`,
+    recipe.prepTime ? `वेळ: ${recipe.prepTime}` : "",
     "",
-    "*Ingredients:*",
-    ingredientsText,
+    "*आवश्यक सामग्री:*",
+    recipe.ingredients.map((item) => `- ${item}`).join("\n")
+  ].filter((line) => line !== null);
+
+  if (Array.isArray(recipe.vatanSteps) && recipe.vatanSteps.length > 0) {
+    parts.push("", "*वाटण / पूर्वतयारी:*", recipe.vatanSteps.map((line) => `- ${line}`).join("\n"));
+  }
+
+  parts.push(
     "",
-    "*Cooking Method:*",
-    stepsText,
-    "",
-    `Order Sawai Spices: ${shopUrl}`
-  ].join("\n");
+    "*बनविण्याची कृती:*",
+    recipe.steps.map((step, idx) => `${idx + 1}. ${step}`).join("\n")
+  );
+
+  if (recipe.note) {
+    parts.push("", recipe.note);
+  }
+
+  parts.push("", `सवाई मसाले ऑनलाइन ऑर्डर करा: ${shopUrl}`);
+  return parts.join("\n");
 }
 
 function initRecipesFeature() {
@@ -5518,6 +5579,12 @@ function initRecipesFeature() {
   }
   if (recipesCartBtn) {
     recipesCartBtn.addEventListener("click", openCartDialog);
+  }
+  if (recipesSearchInput) {
+    recipesSearchInput.addEventListener("input", (event) => {
+      recipeSearchQuery = event.target.value || "";
+      renderRecipesGrid();
+    });
   }
 
   if (recipesFilterBar) {
@@ -5546,10 +5613,10 @@ function initRecipesFeature() {
       const removeBtn = event.target.closest("button[data-recipe-remove]");
       if (removeBtn && isOwnerMode) {
         event.stopPropagation();
-        const targetId = removeBtn.dataset.recipeRemove;
+        const targetId = String(removeBtn.dataset.recipeRemove || "");
         const target = recipesList.find((item) => item.id === targetId);
         if (!target) return;
-        if (!window.confirm(`Remove "${target.marathiTitle}" from Recipes?`)) return;
+        if (!window.confirm(`Remove "${target.titleMr}" from Recipes?`)) return;
         const nextList = recipesList.filter((item) => item.id !== targetId);
         try {
           await persistRecipesList(nextList);
@@ -5637,8 +5704,8 @@ function initRecipesFeature() {
       event.preventDefault();
       if (!isOwnerMode) return;
 
-      const marathiTitle = recipeInputMarathi ? recipeInputMarathi.value.trim() : "";
-      const englishTitle = recipeInputEnglish ? recipeInputEnglish.value.trim() : "";
+      const titleMr = recipeInputMarathi ? recipeInputMarathi.value.trim() : "";
+      const titleEn = recipeInputEnglish ? recipeInputEnglish.value.trim() : "";
       const category = recipeInputCategory ? recipeInputCategory.value : "Veg";
       const prepTime = recipeInputPreptime ? recipeInputPreptime.value.trim() : "";
       const linkedProductBaseId = recipeInputProduct ? recipeInputProduct.value.trim() : "";
@@ -5646,13 +5713,17 @@ function initRecipesFeature() {
       const ingredients = recipeInputIngredients
         ? recipeInputIngredients.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
         : [];
+      const vatanSteps = recipeInputVatan
+        ? recipeInputVatan.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+        : [];
       const steps = recipeInputSteps
         ? recipeInputSteps.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
         : [];
+      const note = recipeInputNote ? recipeInputNote.value.trim() : "";
 
-      if (!marathiTitle || !englishTitle || !prepTime || !linkedProductBaseId || ingredients.length === 0 || steps.length === 0) {
+      if (!titleMr || !titleEn || !linkedProductBaseId || ingredients.length === 0 || steps.length === 0) {
         if (recipeFormError) {
-          recipeFormError.textContent = "Please fill all required recipe fields, ingredients, and cooking steps.";
+          recipeFormError.textContent = "Please fill Marathi & English title, linked product, ingredients, and cooking steps.";
           recipeFormError.hidden = false;
         }
         return;
@@ -5664,19 +5735,21 @@ function initRecipesFeature() {
       }
 
       const linkedMatch = products.find((item) => item.baseId === linkedProductBaseId);
-      const linkedLabel = linkedMatch ? linkedMatch.name : "";
-      const resolvedId = editingRecipeId || `recipe-${buildSlug(englishTitle || marathiTitle, "dish")}-${Date.now().toString(36)}`;
+      const masalaName = linkedMatch ? linkedMatch.name : "";
+      const resolvedId = editingRecipeId || `recipe-${buildSlug(titleEn || titleMr, "dish")}-${Date.now().toString(36)}`;
       const entry = normalizeRecipeEntry({
         id: resolvedId,
-        marathiTitle,
-        englishTitle,
+        titleMr,
+        titleEn,
         category,
         prepTime,
         linkedProductBaseId,
-        linkedLabel,
+        masalaName,
         image,
         ingredients,
-        steps
+        vatanSteps,
+        steps,
+        note
       });
 
       if (!entry) return;

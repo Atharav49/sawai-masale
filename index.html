@@ -19,6 +19,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
   <script src="products.js" defer></script>
+  <script src="recipes.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -776,15 +777,21 @@
         <p class="recipes-subtitle">Authentic Maharashtrian recipes crafted with Sawai spices. Tap any dish to view ingredients, steps, and order the required masala directly.</p>
       </div>
 
-      <div class="recipes-filter-bar" id="recipes-filter-bar" role="group" aria-label="Filter recipes by category">
-        <button type="button" class="recipe-filter-pill is-active" data-recipe-category="all" aria-pressed="true">All</button>
-        <button type="button" class="recipe-filter-pill" data-recipe-category="Veg" aria-pressed="false">Veg</button>
-        <button type="button" class="recipe-filter-pill" data-recipe-category="Non-Veg" aria-pressed="false">Non-Veg</button>
-        <button type="button" class="recipe-filter-pill" data-recipe-category="Misal & Snacks" aria-pressed="false">Misal &amp; Snacks</button>
+      <div class="recipes-tools">
+        <label class="recipes-search" for="recipes-search-input">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="recipes-search-input" type="search" placeholder="Search recipe or masala... / पाककृती शोधा (उदा. मिसळ, बिर्याणी, मटण, फिश)" autocomplete="off">
+        </label>
+        <div class="recipes-filter-bar" id="recipes-filter-bar" role="group" aria-label="Filter recipes by category">
+          <button type="button" class="recipe-filter-pill is-active" data-recipe-category="all" aria-pressed="true">All (32)</button>
+          <button type="button" class="recipe-filter-pill" data-recipe-category="Veg" aria-pressed="false">Veg</button>
+          <button type="button" class="recipe-filter-pill" data-recipe-category="Non-Veg" aria-pressed="false">Non-Veg</button>
+          <button type="button" class="recipe-filter-pill" data-recipe-category="Misal & Snacks" aria-pressed="false">Misal &amp; Snacks</button>
+        </div>
       </div>
 
       <div class="recipes-grid" id="recipes-grid"></div>
-      <p class="recipes-empty-msg" id="recipes-empty-msg" hidden>No recipes available in this category yet.</p>
+      <p class="recipes-empty-msg" id="recipes-empty-msg" hidden>No recipes found matching your search or category.</p>
     </div>
   </section>
 
@@ -796,20 +803,29 @@
       </div>
       <div class="recipe-detail-content">
         <div class="recipe-detail-meta">
-          <span class="recipe-meta-time" id="recipe-detail-time"></span>
+          <span class="recipe-meta-time" id="recipe-detail-time" hidden></span>
           <span class="recipe-meta-masala" id="recipe-detail-masala-badge"></span>
         </div>
         <h3 class="recipe-detail-title" id="recipe-detail-title"></h3>
         <p class="recipe-detail-subtitle" id="recipe-detail-en-title"></p>
 
         <div class="recipe-detail-section">
-          <h4>Ingredients</h4>
+          <h4>आवश्यक सामग्री</h4>
           <ul class="recipe-ingredients-list" id="recipe-detail-ingredients"></ul>
         </div>
 
+        <div class="recipe-detail-section recipe-vatan-section" id="recipe-detail-vatan-section" hidden>
+          <h4>वाटण / पूर्वतयारी</h4>
+          <ul class="recipe-ingredients-list" id="recipe-detail-vatan"></ul>
+        </div>
+
         <div class="recipe-detail-section">
-          <h4>Cooking Method</h4>
+          <h4>बनविण्याची कृती</h4>
           <ol class="recipe-steps-list" id="recipe-detail-steps"></ol>
+        </div>
+
+        <div class="recipe-note-box" id="recipe-detail-note-box" hidden>
+          <p class="recipe-note-text" id="recipe-detail-note"></p>
         </div>
 
         <div class="recipe-detail-actions">
@@ -847,8 +863,8 @@
             </select>
           </div>
           <div class="recipe-field">
-            <label for="recipe-input-preptime">Prep Time *</label>
-            <input id="recipe-input-preptime" type="text" required maxlength="60" placeholder="e.g. 35 mins">
+            <label for="recipe-input-preptime">Prep Time (Optional)</label>
+            <input id="recipe-input-preptime" type="text" maxlength="60" placeholder="e.g. 35 mins">
           </div>
         </div>
 
@@ -863,13 +879,23 @@
         </div>
 
         <div class="recipe-field">
-          <label for="recipe-input-ingredients">Ingredients (one per line) *</label>
-          <textarea id="recipe-input-ingredients" rows="4" required placeholder="2 cups sprouted matki&#10;2 tbsp Sawai Kolhapuri Misal Masala"></textarea>
+          <label for="recipe-input-ingredients">आवश्यक सामग्री / Ingredients (one per line) *</label>
+          <textarea id="recipe-input-ingredients" rows="4" required placeholder="तांदूळ: 300 ग्रॅम&#10;सवाई प्रीमियम गोडा मसाला: 1.5 टेबलस्पून"></textarea>
         </div>
 
         <div class="recipe-field">
-          <label for="recipe-input-steps">Cooking Steps (one per line) *</label>
-          <textarea id="recipe-input-steps" rows="5" required placeholder="Boil sprouted matki with turmeric and salt.&#10;Prepare spicy kat with Sawai Misal Masala."></textarea>
+          <label for="recipe-input-vatan">वाटण / पूर्वतयारी (Optional, one per line)</label>
+          <textarea id="recipe-input-vatan" rows="3" placeholder="खोबरे व कांदा भाजून आले-लसणासोबत वाटण तयार करा."></textarea>
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-steps">बनविण्याची कृती / Cooking Steps (one per line) *</label>
+          <textarea id="recipe-input-steps" rows="5" required placeholder="कढईमध्ये तेल गरम करा...&#10;गरमागरम वाढा."></textarea>
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-note">टीप / सूचना (Optional)</label>
+          <input id="recipe-input-note" type="text" maxlength="300" placeholder="उदा. टीप: सजावटीसाठी तळलेला कांदा वापरा.">
         </div>
 
         <p class="recipe-form-error" id="recipe-form-error" role="alert" hidden></p>
