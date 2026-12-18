@@ -150,7 +150,10 @@
           <p class="about-copy">महाराष्ट्राच्या विविध भागांतील अस्सल चवींचे मसाले, घरगुती चटण्या, लोणची आणि निवडक खाद्यपदार्थ — सवाईच्या मेनूमध्ये तुमच्या स्वयंपाकासाठी अनेक चवदार पर्याय आहेत.</p>
           <p class="about-note">दुकानाची अधिक माहिती लवकरच येथे जोडली जाईल.</p>
         </div>
-        <div class="about-stats"><strong>७५</strong><span>वर्षांची परंपरा<br><small>(पॅम्फ्लेटमधील माहितीनुसार)</small></span></div>
+        <div class="about-aside">
+          <div class="about-stats"><strong>७५</strong><span>वर्षांची परंपरा<br><small>(पॅम्फ्लेटमधील माहितीनुसार)</small></span></div>
+          <button class="recipes-launch-btn" id="open-recipes-btn" type="button">पाककृती / Recipes</button>
+        </div>
       </div>
     </section>
 
@@ -749,5 +752,134 @@
       <div class="report-orders-list" id="report-orders-list"></div>
     </div>
   </dialog>
+
+  <section class="recipes-overlay" id="recipes-overlay" role="region" aria-label="पाककृती / Recipes" hidden>
+    <header class="recipes-topbar">
+      <div class="recipes-topbar-inner">
+        <div class="recipes-topbar-left">
+          <button type="button" class="recipes-back-btn" id="recipes-back-btn">Back</button>
+          <h2 class="recipes-topbar-title">पाककृती / Recipes</h2>
+        </div>
+        <div class="recipes-topbar-right">
+          <button type="button" class="recipes-add-btn" id="recipes-add-btn" hidden>+ Add Recipe</button>
+          <button type="button" class="recipes-cart-btn" id="recipes-cart-btn" aria-label="Open cart, 0 packets">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
+            <span class="cart-count" id="recipes-cart-count">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="recipes-body">
+      <div class="recipes-intro">
+        <p class="recipes-eyebrow">सवाई पाककला संग्रह</p>
+        <p class="recipes-subtitle">Authentic Maharashtrian recipes crafted with Sawai spices. Tap any dish to view ingredients, steps, and order the required masala directly.</p>
+      </div>
+
+      <div class="recipes-filter-bar" id="recipes-filter-bar" role="group" aria-label="Filter recipes by category">
+        <button type="button" class="recipe-filter-pill is-active" data-recipe-category="all" aria-pressed="true">All</button>
+        <button type="button" class="recipe-filter-pill" data-recipe-category="Veg" aria-pressed="false">Veg</button>
+        <button type="button" class="recipe-filter-pill" data-recipe-category="Non-Veg" aria-pressed="false">Non-Veg</button>
+        <button type="button" class="recipe-filter-pill" data-recipe-category="Misal & Snacks" aria-pressed="false">Misal &amp; Snacks</button>
+      </div>
+
+      <div class="recipes-grid" id="recipes-grid"></div>
+      <p class="recipes-empty-msg" id="recipes-empty-msg" hidden>No recipes available in this category yet.</p>
+    </div>
+  </section>
+
+  <div class="recipe-modal-backdrop" id="recipe-detail-modal" role="dialog" aria-modal="true" aria-labelledby="recipe-detail-title" hidden>
+    <div class="recipe-detail-card">
+      <div class="recipe-detail-media">
+        <img id="recipe-detail-img" src="assets/sawai-logo.png" alt="">
+        <span class="recipe-detail-category-badge" id="recipe-detail-category"></span>
+      </div>
+      <div class="recipe-detail-content">
+        <div class="recipe-detail-meta">
+          <span class="recipe-meta-time" id="recipe-detail-time"></span>
+          <span class="recipe-meta-masala" id="recipe-detail-masala-badge"></span>
+        </div>
+        <h3 class="recipe-detail-title" id="recipe-detail-title"></h3>
+        <p class="recipe-detail-subtitle" id="recipe-detail-en-title"></p>
+
+        <div class="recipe-detail-section">
+          <h4>Ingredients</h4>
+          <ul class="recipe-ingredients-list" id="recipe-detail-ingredients"></ul>
+        </div>
+
+        <div class="recipe-detail-section">
+          <h4>Cooking Method</h4>
+          <ol class="recipe-steps-list" id="recipe-detail-steps"></ol>
+        </div>
+
+        <div class="recipe-detail-actions">
+          <button type="button" class="recipe-add-masala-btn" id="recipe-add-masala-btn">Add Masala to Cart</button>
+          <button type="button" class="recipe-whatsapp-btn" id="recipe-share-whatsapp-btn">Share on WhatsApp</button>
+          <button type="button" class="recipe-close-btn" id="recipe-detail-close-btn">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="recipe-modal-backdrop" id="recipe-form-modal" role="dialog" aria-modal="true" aria-labelledby="recipe-form-title" hidden>
+    <div class="recipe-form-card">
+      <div class="recipe-form-header">
+        <h3 id="recipe-form-title">Add Recipe</h3>
+        <button type="button" class="recipe-close-btn" id="recipe-form-close-btn">Close</button>
+      </div>
+
+      <form class="recipe-form" id="recipe-form">
+        <div class="recipe-form-grid">
+          <div class="recipe-field">
+            <label for="recipe-input-marathi">Marathi Title *</label>
+            <input id="recipe-input-marathi" type="text" required maxlength="140" placeholder="उदा. कोल्हापुरी मिसळ">
+          </div>
+          <div class="recipe-field">
+            <label for="recipe-input-english">English Title *</label>
+            <input id="recipe-input-english" type="text" required maxlength="140" placeholder="e.g. Kolhapuri Misal">
+          </div>
+          <div class="recipe-field">
+            <label for="recipe-input-category">Category *</label>
+            <select id="recipe-input-category" required>
+              <option value="Veg">Veg</option>
+              <option value="Non-Veg">Non-Veg</option>
+              <option value="Misal & Snacks">Misal &amp; Snacks</option>
+            </select>
+          </div>
+          <div class="recipe-field">
+            <label for="recipe-input-preptime">Prep Time *</label>
+            <input id="recipe-input-preptime" type="text" required maxlength="60" placeholder="e.g. 35 mins">
+          </div>
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-product">Linked Masala Product *</label>
+          <select id="recipe-input-product" required></select>
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-image">Image URL (Optional)</label>
+          <input id="recipe-input-image" type="text" maxlength="500" placeholder="Leave blank to use linked masala image">
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-ingredients">Ingredients (one per line) *</label>
+          <textarea id="recipe-input-ingredients" rows="4" required placeholder="2 cups sprouted matki&#10;2 tbsp Sawai Kolhapuri Misal Masala"></textarea>
+        </div>
+
+        <div class="recipe-field">
+          <label for="recipe-input-steps">Cooking Steps (one per line) *</label>
+          <textarea id="recipe-input-steps" rows="5" required placeholder="Boil sprouted matki with turmeric and salt.&#10;Prepare spicy kat with Sawai Misal Masala."></textarea>
+        </div>
+
+        <p class="recipe-form-error" id="recipe-form-error" role="alert" hidden></p>
+
+        <div class="recipe-form-actions">
+          <button type="button" class="recipe-close-btn" id="recipe-form-cancel-btn">Cancel</button>
+          <button type="submit" class="recipe-save-btn" id="recipe-form-submit-btn">Save Recipe</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </body>
 </html>
