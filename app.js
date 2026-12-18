@@ -1248,12 +1248,12 @@ function createMenuProductRow(product, { isReordering = false, isFirst = false, 
       makeElement("span", "owner-toggle-chevron", "▾")
     );
 
-    const editBtn = makeElement("button", "owner-inline-btn owner-edit-btn", "✏️ Edit");
+    const editBtn = makeElement("button", "owner-inline-btn owner-edit-btn", "Edit");
     editBtn.type = "button";
     editBtn.dataset.ownerAction = "edit";
     editBtn.dataset.baseId = product.baseId;
 
-    const deleteBtn = makeElement("button", "owner-inline-btn owner-delete-btn", "🗑️ Remove");
+    const deleteBtn = makeElement("button", "owner-inline-btn owner-delete-btn", "Remove");
     deleteBtn.type = "button";
     deleteBtn.dataset.ownerAction = "delete";
     deleteBtn.dataset.baseId = product.baseId;
@@ -1609,7 +1609,7 @@ function createSectionMenuCard({ sectionOrderKey, sectionId = "", brandKey = "al
     const editOrderBtn = makeElement(
       "button",
       `section-edit-btn${isReorderingThis ? " is-done" : (isAnotherReordering ? " is-dimmed" : "")}`,
-      isReorderingThis ? "Done ✓" : "✏️ Edit"
+      isReorderingThis ? "Done" : "Edit"
     );
     editOrderBtn.type = "button";
     editOrderBtn.disabled = isAnotherReordering;
@@ -1624,7 +1624,7 @@ function createSectionMenuCard({ sectionOrderKey, sectionId = "", brandKey = "al
     const hint = makeElement(
       "p",
       "section-reorder-hint",
-      "Edit section name above, drag cards using ⋮⋮ or tap ▲ / ▼ to reorder, then click Done ✓"
+      "Edit section name above, drag cards using ⋮⋮ or tap ▲ / ▼ to reorder, then click Done"
     );
     card.append(hint);
   }
