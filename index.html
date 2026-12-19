@@ -826,7 +826,17 @@
             <span class="recipe-masala-pack-label">Required Masala Pack</span>
             <strong class="recipe-masala-pack-name" id="recipe-detail-masala-badge"></strong>
           </div>
-          <button type="button" class="recipe-add-pack-btn" id="recipe-add-masala-btn">+ Add Pack</button>
+          <div class="recipe-masala-control" id="recipe-masala-control">
+            <button type="button" class="recipe-add-pack-btn" id="recipe-add-masala-btn">+ Add Pack</button>
+            <div class="recipe-qty-control" id="recipe-qty-control" hidden>
+              <span class="recipe-added-label">Added</span>
+              <div class="recipe-qty-stepper" role="group" aria-label="Adjust masala quantity in cart">
+                <button type="button" class="recipe-qty-btn" id="recipe-qty-dec" aria-label="Decrease masala quantity">-</button>
+                <span class="recipe-qty-count" id="recipe-qty-count">0</span>
+                <button type="button" class="recipe-qty-btn" id="recipe-qty-inc" aria-label="Increase masala quantity">+</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="recipe-detail-section">
