@@ -759,8 +759,8 @@
       <div class="recipes-topbar-inner">
         <div class="recipes-topbar-left">
           <button type="button" class="recipes-back-btn" id="recipes-back-btn">Back</button>
-          <h2 class="recipes-topbar-title">पाककृती / Recipes</h2>
         </div>
+        <h2 class="recipes-topbar-title">पाककृती / Recipes</h2>
         <div class="recipes-topbar-right">
           <button type="button" class="recipes-add-btn" id="recipes-add-btn" hidden>+ Add Recipe</button>
           <button type="button" class="recipes-cart-btn" id="recipes-cart-btn" aria-label="Open cart, 0 packets">
@@ -778,11 +778,18 @@
       </div>
 
       <div class="recipes-tools">
-        <label class="recipes-search" for="recipes-search-input">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="recipes-search-input" type="search" placeholder="Search recipe or masala... / पाककृती शोधा (उदा. मिसळ, बिर्याणी, मटण, फिश)" autocomplete="off">
-        </label>
+        <div class="recipes-search">
+          <svg class="recipes-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="recipes-search-input" type="search" aria-label="Search recipes or masalas" placeholder="Search recipe or masala... / पाककृती शोधा" autocomplete="off">
+          <button type="button" class="recipes-search-clear" id="recipes-search-clear" aria-label="Clear search" hidden>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <button type="button" class="recipes-voice-btn" id="recipes-voice-btn" aria-label="Search recipes by voice" title="Voice Search">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          </button>
+        </div>
         <div class="recipes-filter-bar" id="recipes-filter-bar" role="group" aria-label="Filter recipes by category">
+          <span class="recipe-filter-indicator" id="filter-indicator" aria-hidden="true"></span>
           <button type="button" class="recipe-filter-pill is-active" data-recipe-category="all" aria-pressed="true">All (32)</button>
           <button type="button" class="recipe-filter-pill" data-recipe-category="Veg" aria-pressed="false">Veg</button>
           <button type="button" class="recipe-filter-pill" data-recipe-category="Non-Veg" aria-pressed="false">Non-Veg</button>
