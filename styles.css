@@ -4178,23 +4178,31 @@ body.is-owner-mode .site-header {
 }
 .recipe-detail-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
   margin-top: 20px;
-  padding-top: 16px;
+  padding: 14px 16px;
   border-top: 1px solid #e6dfd1;
 }
 .recipe-add-masala-btn {
-  flex: 1 1 220px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
   min-height: 44px;
-  padding: 10px 18px;
+  max-height: 52px;
+  padding: 12px 20px;
   border: 1.5px solid #d49b38;
   border-radius: 12px;
   background: linear-gradient(135deg, #f4c542 0%, #d49b38 100%);
   color: #17140e;
-  font-size: 13.5px;
+  font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   box-shadow: 0 6px 16px rgba(212, 155, 56, 0.28);
   transition: transform 0.14s ease, filter 0.16s ease;
@@ -4205,14 +4213,23 @@ body.is-owner-mode .site-header {
   transform: translateY(-1px);
 }
 .recipe-whatsapp-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
   min-height: 44px;
-  padding: 10px 16px;
+  max-height: 52px;
+  padding: 12px 20px;
   border: 1px solid #1f8749;
   border-radius: 12px;
   background: #259c56;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -4221,6 +4238,10 @@ body.is-owner-mode .site-header {
   background: #1f8749;
 }
 .recipe-close-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 42px;
   padding: 9px 16px;
   border: 1px solid #dfd2b9;
@@ -4231,6 +4252,11 @@ body.is-owner-mode .site-header {
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.recipe-detail-actions .recipe-close-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 18px;
 }
 .recipe-close-btn:hover,
 .recipe-close-btn:focus-visible {
