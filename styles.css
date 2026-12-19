@@ -3846,20 +3846,46 @@ body.is-owner-mode .site-header {
   padding: 22px;
   opacity: 0.55;
 }
+.diet-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(23, 20, 14, 0.84);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+.diet-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid currentColor;
+}
+.diet-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+.diet-veg .diet-icon {
+  color: #2ecc71;
+}
+.diet-non-veg .diet-icon {
+  color: #f87171;
+}
 .recipe-card-category {
   position: absolute;
   top: 12px;
   left: 12px;
-  padding: 4px 11px;
-  border: 1px solid rgba(244, 197, 66, 0.35);
-  border-radius: 9999px;
-  background: rgba(23, 20, 14, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #f4c542;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
 }
 .recipe-card-meta-pill {
   position: absolute;
@@ -4059,12 +4085,6 @@ body.is-owner-mode .site-header {
   position: absolute;
   top: 14px;
   left: 14px;
-  padding: 5px 12px;
-  border-radius: 9999px;
-  background: #17140e;
-  color: #f4c542;
-  font-size: 11.5px;
-  font-weight: 700;
 }
 .recipe-detail-content {
   padding: 22px 24px 24px;

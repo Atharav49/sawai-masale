@@ -5381,6 +5381,22 @@ async function persistRecipesList(nextRecipes) {
   }
 }
 
+function createDietBadgeElement(category, extraClass = "") {
+  const isNonVeg = String(category || "").trim() === "Non-Veg";
+  const labelText = isNonVeg
+    ? "Non-Veg"
+    : (String(category || "").trim() === "Misal & Snacks" ? "Misal & Snacks" : "Veg");
+  const badge = makeElement(
+    "span",
+    `diet-badge ${isNonVeg ? "diet-non-veg" : "diet-veg"}${extraClass ? ` ${extraClass}` : ""}`
+  );
+  const icon = makeElement("span", "diet-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.append(makeElement("span", "diet-dot"));
+  badge.append(icon, makeElement("span", "", labelText));
+  return badge;
+}
+
 function renderRecipesGrid() {
   if (!recipesGrid) return;
   if (recipesAddBtn) {
@@ -5418,7 +5434,7 @@ function renderRecipesGrid() {
       `${recipe.titleMr} - ${recipe.titleEn}`
     );
     media.append(img);
-    media.append(makeElement("span", "recipe-card-category", recipe.category));
+    media.append(createDietBadgeElement(recipe.category, "recipe-card-category"));
     if (recipe.prepTime) {
       media.append(makeElement("span", "recipe-card-meta-pill", recipe.prepTime));
     }
@@ -5626,7 +5642,17 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
     getRecipeImageSrc(recipe),
     `${recipe.titleMr} - ${recipe.titleEn}`
   );
-  if (recipeDetailCategory) recipeDetailCategory.textContent = recipe.category;
+  if (recipeDetailCategory) {
+    const isNonVeg = recipe.category === "Non-Veg";
+    const labelText = isNonVeg
+      ? "Non-Veg"
+      : (recipe.category === "Misal & Snacks" ? "Misal & Snacks" : "Veg");
+    recipeDetailCategory.className = `diet-badge ${isNonVeg ? "diet-non-veg" : "diet-veg"} recipe-detail-category-badge`;
+    const icon = makeElement("span", "diet-icon");
+    icon.setAttribute("aria-hidden", "true");
+    icon.append(makeElement("span", "diet-dot"));
+    recipeDetailCategory.replaceChildren(icon, makeElement("span", "", labelText));
+  }
   if (recipeDetailTime) {
     if (recipe.prepTime) {
       recipeDetailTime.textContent = `Prep: ${recipe.prepTime}`;
