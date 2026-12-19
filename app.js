@@ -17,7 +17,7 @@ const SHOP_HOURS_CACHE_KEY = "sawai_shop_hours_v1";
 const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
 const EXECUTIVE_PHONES_CACHE_KEY = "sawai_executive_phones_v1";
-const RECIPES_CACHE_KEY = "sawai_recipes_v2";
+const RECIPES_CACHE_KEY = "sawai_recipes_v3";
 const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
@@ -4846,7 +4846,17 @@ function initFirebaseStorefront() {
           data.recipes.length <= 4 &&
           data.recipes.every((entry) => entry && legacyTempIds.has(String(entry.id || "")));
         if (!isOnlyLegacyTempSeed) {
-          recipesList = normalizeRecipesList(data.recipes);
+          const defaultDishImageById = new Map(
+            DEFAULT_RECIPES.map((d) => [String(d.id), String(d.dishImage || d.image || "").trim()])
+          );
+          const mergedWithDishImages = data.recipes.map((entry) => {
+            if (!entry || typeof entry !== "object") return entry;
+            const hasImg = Boolean(String(entry.dishImage || entry.image || "").trim());
+            if (hasImg) return entry;
+            const defaultDish = defaultDishImageById.get(String(entry.id || ""));
+            return defaultDish ? { ...entry, dishImage: defaultDish, image: defaultDish } : entry;
+          });
+          recipesList = normalizeRecipesList(mergedWithDishImages);
           try {
             localStorage.setItem(RECIPES_CACHE_KEY, JSON.stringify(recipesList));
           } catch (error) {
@@ -5037,7 +5047,7 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
   const prepTime = String(raw.prepTime || "").trim();
   const masalaName = String(raw.masalaName || raw.linkedLabel || "").trim();
   const linkedProductBaseId = String(raw.linkedProductBaseId || "").trim();
-  const image = String(raw.image || "").trim();
+  const dishImage = String(raw.dishImage || raw.image || "").trim();
   const note = String(raw.note || "").trim();
 
   const normalizeLines = (value) => {
@@ -5068,7 +5078,8 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
     linkedProductBaseId,
     category,
     prepTime,
-    image,
+    dishImage,
+    image: dishImage,
     ingredients,
     vatanSteps,
     steps,
@@ -5094,6 +5105,7 @@ function normalizeRecipesList(rawList) {
 function loadInitialRecipes() {
   try {
     localStorage.removeItem("sawai_recipes_v1");
+    localStorage.removeItem("sawai_recipes_v2");
   } catch (error) {
     // Ignore storage removal errors
   }
@@ -5201,20 +5213,22 @@ function resolveRecipeLinkedProduct(recipe) {
   return { baseProduct, addVariant, badgeLabel };
 }
 
-function getRecipeImageSrc(recipe, linkedProduct) {
+function getRecipeImageSrc(recipe) {
+  if (recipe && recipe.dishImage) return recipe.dishImage;
   if (recipe && recipe.image) return recipe.image;
-  if (linkedProduct && linkedProduct.image) return linkedProduct.image;
-  return "assets/sawai-logo.png";
+  return "";
 }
 
 function bindRecipeImageFallback(imgEl, srcUrl, altText) {
   if (!imgEl) return;
-  const resolvedSrc = srcUrl || "assets/sawai-logo.png";
-  imgEl.classList.toggle("is-fallback", resolvedSrc.includes("sawai-logo.png"));
+  const trimmed = String(srcUrl || "").trim();
+  const fallbackSrc = "assets/sawai-logo.png";
+  const resolvedSrc = trimmed || fallbackSrc;
+  imgEl.classList.toggle("is-fallback", !trimmed);
   imgEl.alt = altText || "";
   imgEl.onerror = () => {
     imgEl.onerror = null;
-    imgEl.src = "assets/sawai-logo.png";
+    imgEl.src = fallbackSrc;
     imgEl.classList.add("is-fallback");
   };
   imgEl.src = resolvedSrc;
@@ -5312,7 +5326,7 @@ function renderRecipesGrid() {
     img.loading = "lazy";
     bindRecipeImageFallback(
       img,
-      getRecipeImageSrc(recipe, linked.baseProduct),
+      getRecipeImageSrc(recipe),
       `${recipe.titleMr} - ${recipe.titleEn}`
     );
     media.append(img);
@@ -5392,7 +5406,7 @@ function openRecipeDetailModal(recipeId) {
 
   bindRecipeImageFallback(
     recipeDetailImg,
-    getRecipeImageSrc(recipe, linked.baseProduct),
+    getRecipeImageSrc(recipe),
     `${recipe.titleMr} - ${recipe.titleEn}`
   );
   if (recipeDetailCategory) recipeDetailCategory.textContent = recipe.category;
@@ -5507,7 +5521,7 @@ function openRecipeFormModal(mode, recipeId = null) {
     if (recipeInputCategory) recipeInputCategory.value = existing.category;
     if (recipeInputPreptime) recipeInputPreptime.value = existing.prepTime || "";
     populateRecipeProductOptions(existing.linkedProductBaseId || (linked.baseProduct ? linked.baseProduct.baseId : ""));
-    if (recipeInputImage) recipeInputImage.value = existing.image || "";
+    if (recipeInputImage) recipeInputImage.value = existing.dishImage || existing.image || "";
     if (recipeInputIngredients) recipeInputIngredients.value = existing.ingredients.join("\n");
     if (recipeInputVatan) recipeInputVatan.value = (existing.vatanSteps || []).join("\n");
     if (recipeInputSteps) recipeInputSteps.value = existing.steps.join("\n");
@@ -5745,6 +5759,7 @@ function initRecipesFeature() {
         prepTime,
         linkedProductBaseId,
         masalaName,
+        dishImage: image,
         image,
         ingredients,
         vatanSteps,
