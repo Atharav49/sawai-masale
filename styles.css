@@ -3995,12 +3995,6 @@ body.is-owner-mode .site-header {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.recipe-card-add-btn.is-added {
-  border-color: #17140e;
-  background: #17140e;
-  color: #f4c542;
-  box-shadow: 0 3px 10px rgba(23, 20, 14, 0.18);
-}
 .recipe-card-owner-actions {
   display: flex;
   align-items: center;
@@ -4200,71 +4194,6 @@ body.is-owner-mode .site-header {
 .recipe-add-pack-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-.recipe-add-pack-btn[hidden] {
-  display: none;
-}
-.recipe-masala-control {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-}
-.recipe-qty-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  min-height: 40px;
-}
-.recipe-qty-control[hidden] {
-  display: none;
-}
-.recipe-added-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #15803d;
-  letter-spacing: 0.02em;
-}
-.recipe-qty-stepper {
-  display: inline-flex;
-  align-items: center;
-  background: #17140e;
-  color: #f4c542;
-  border-radius: 9999px;
-  padding: 3px 4px;
-  gap: 6px;
-}
-.recipe-qty-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 9999px;
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1;
-  color: #f4c542;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-.recipe-qty-btn:hover:not(:disabled),
-.recipe-qty-btn:focus-visible:not(:disabled) {
-  background: rgba(244, 197, 66, 0.16);
-}
-.recipe-qty-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.recipe-qty-count {
-  min-width: 18px;
-  text-align: center;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #ffffff;
 }
 .recipe-detail-title {
   margin: 0;

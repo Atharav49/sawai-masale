@@ -1942,9 +1942,6 @@ function renderCart() {
   if (cartSelectionPill) {
     cartSelectionPill.textContent = `Your selection • ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
   }
-  if (typeof syncRecipeCartControls === "function") {
-    syncRecipeCartControls();
-  }
 
   if (validItems.length === 0 && unavailableItems.length === 0) {
     if (cartEmptyState) cartEmptyState.hidden = false;
@@ -5195,10 +5192,6 @@ const recipeDetailSteps = document.querySelector("#recipe-detail-steps");
 const recipeDetailNoteBox = document.querySelector("#recipe-detail-note-box");
 const recipeDetailNote = document.querySelector("#recipe-detail-note");
 const recipeAddMasalaBtn = document.querySelector("#recipe-add-masala-btn");
-const recipeQtyControl = document.querySelector("#recipe-qty-control");
-const recipeQtyDecBtn = document.querySelector("#recipe-qty-dec");
-const recipeQtyCountEl = document.querySelector("#recipe-qty-count");
-const recipeQtyIncBtn = document.querySelector("#recipe-qty-inc");
 const recipeShareWhatsappBtn = document.querySelector("#recipe-share-whatsapp-btn");
 const recipeDetailCloseBtn = document.querySelector("#recipe-detail-close-btn");
 
@@ -5368,66 +5361,6 @@ function syncRecipeSearchClearButton() {
   recipesSearchClear.hidden = !String(recipeSearchQuery || "").trim();
 }
 
-function getRecipeCartTarget(recipe) {
-  const linked = resolveRecipeLinkedProduct(recipe);
-  const baseId = linked.baseProduct ? linked.baseProduct.baseId : "";
-  if (!baseId) {
-    return { linked, targetVariant: linked.addVariant, totalQty: 0 };
-  }
-  const matching = products.filter((item) => item.baseId === baseId);
-  const inCartVariant = matching.find((item) => getCartQuantity(item.id) > 0) || null;
-  const targetVariant = inCartVariant || linked.addVariant;
-  const totalQty = getBaseProductTotal(baseId);
-  return { linked, targetVariant, totalQty };
-}
-
-function syncRecipeDetailMasalaControl(recipe) {
-  if (!recipeAddMasalaBtn) return;
-  if (!recipe) {
-    recipeAddMasalaBtn.hidden = false;
-    if (recipeQtyControl) recipeQtyControl.hidden = true;
-    return;
-  }
-  const { linked, targetVariant, totalQty } = getRecipeCartTarget(recipe);
-  if (totalQty > 0 && recipeQtyControl && recipeQtyCountEl) {
-    recipeAddMasalaBtn.hidden = true;
-    recipeQtyControl.hidden = false;
-    recipeQtyCountEl.textContent = String(totalQty);
-    if (recipeQtyIncBtn) {
-      recipeQtyIncBtn.disabled = !targetVariant || targetVariant.available === false;
-    }
-    if (recipeQtyDecBtn) {
-      recipeQtyDecBtn.disabled = !targetVariant;
-    }
-  } else {
-    recipeAddMasalaBtn.hidden = false;
-    if (recipeQtyControl) recipeQtyControl.hidden = true;
-    recipeAddMasalaBtn.textContent = "+ Add Pack";
-    recipeAddMasalaBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
-    recipeAddMasalaBtn.disabled = !targetVariant;
-  }
-}
-
-function syncRecipeCartControls() {
-  if (recipesGrid) {
-    recipesGrid.querySelectorAll("button[data-recipe-add-masala]").forEach((btn) => {
-      const recipe = recipesList.find((item) => item.id === String(btn.dataset.recipeAddMasala || ""));
-      if (!recipe) return;
-      const { linked, targetVariant, totalQty } = getRecipeCartTarget(recipe);
-      btn.classList.toggle("is-added", totalQty > 0);
-      btn.textContent = totalQty > 0 ? `Added (${totalQty})` : "+ Add Masala";
-      btn.disabled = !targetVariant && totalQty === 0;
-      btn.setAttribute("aria-label", totalQty > 0
-        ? `${linked.badgeLabel} in cart, ${totalQty} packets`
-        : `Add ${linked.badgeLabel} to cart`);
-    });
-  }
-  if (recipeDetailModal && !recipeDetailModal.hidden && activeRecipeDetailId) {
-    const activeRecipe = recipesList.find((item) => item.id === activeRecipeDetailId);
-    syncRecipeDetailMasalaControl(activeRecipe || null);
-  }
-}
-
 function addToCart(productId, quantity = 1) {
   const safeQty = Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
   setCartQuantity(productId, getCartQuantity(productId) + safeQty);
@@ -5435,24 +5368,15 @@ function addToCart(productId, quantity = 1) {
 
 function addRecipeMasalaToCart(recipe) {
   if (!recipe) return;
-  const { targetVariant } = getRecipeCartTarget(recipe);
-  if (!targetVariant) {
+  const linked = resolveRecipeLinkedProduct(recipe);
+  if (!linked.addVariant) {
     showStoreToast("Linked product was not found in the catalog.");
     return;
   }
-  addToCart(targetVariant.id, 1);
-  if (targetVariant.available !== false) {
-    showStoreToast(`${targetVariant.name} (${targetVariant.unit}) added to cart`, { checkIcon: true });
+  addToCart(linked.addVariant.id, 1);
+  if (linked.addVariant.available !== false) {
+    showStoreToast(`${linked.addVariant.name} (${linked.addVariant.unit}) added to cart`, { checkIcon: true });
   }
-}
-
-function adjustRecipeMasalaCartQuantity(recipe, delta) {
-  if (!recipe || !delta) return;
-  const { targetVariant } = getRecipeCartTarget(recipe);
-  if (!targetVariant) return;
-  const currentVariantQty = getCartQuantity(targetVariant.id);
-  const nextQty = Math.max(0, currentVariantQty + delta);
-  setCartQuantity(targetVariant.id, nextQty);
 }
 
 async function persistRecipesList(nextRecipes) {
@@ -5538,18 +5462,11 @@ function renderRecipesGrid() {
     }
 
     const cardFooter = makeElement("div", "recipe-card-footer");
-    const { targetVariant, totalQty } = getRecipeCartTarget(recipe);
-    const quickAddBtn = makeElement(
-      "button",
-      `recipe-card-add-btn${totalQty > 0 ? " is-added" : ""}`,
-      totalQty > 0 ? `Added (${totalQty})` : "+ Add Masala"
-    );
+    const quickAddBtn = makeElement("button", "recipe-card-add-btn", "+ Add Masala");
     quickAddBtn.type = "button";
     quickAddBtn.dataset.recipeAddMasala = recipe.id;
-    quickAddBtn.disabled = !targetVariant && totalQty === 0;
-    quickAddBtn.setAttribute("aria-label", totalQty > 0
-      ? `${linked.badgeLabel} in cart, ${totalQty} packets`
-      : `Add ${linked.badgeLabel} to cart`);
+    quickAddBtn.disabled = !linked.addVariant;
+    quickAddBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
     cardFooter.append(quickAddBtn);
     body.append(cardFooter);
 
@@ -5820,7 +5737,11 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
     }
   }
 
-  syncRecipeDetailMasalaControl(recipe);
+  if (recipeAddMasalaBtn) {
+    recipeAddMasalaBtn.textContent = "+ Add Pack";
+    recipeAddMasalaBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
+    recipeAddMasalaBtn.disabled = !linked.addVariant;
+  }
 
   recipeDetailModal.classList.remove("is-open");
   if (recipeDetailCard) {
@@ -6226,18 +6147,6 @@ function initRecipesFeature() {
     recipeAddMasalaBtn.addEventListener("click", () => {
       const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
       addRecipeMasalaToCart(recipe);
-    });
-  }
-  if (recipeQtyIncBtn) {
-    recipeQtyIncBtn.addEventListener("click", () => {
-      const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
-      adjustRecipeMasalaCartQuantity(recipe, 1);
-    });
-  }
-  if (recipeQtyDecBtn) {
-    recipeQtyDecBtn.addEventListener("click", () => {
-      const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
-      adjustRecipeMasalaCartQuantity(recipe, -1);
     });
   }
 
