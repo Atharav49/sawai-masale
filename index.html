@@ -844,22 +844,32 @@
           </div>
         </div>
 
+        <div class="recipe-lang-bar">
+          <div class="recipe-lang-switcher" id="recipe-lang-switch" role="tablist" aria-label="Recipe language">
+            <span class="lang-slider-indicator" id="recipe-lang-indicator" aria-hidden="true"></span>
+            <button type="button" class="lang-pill active" data-lang="mr" data-recipe-lang="mr" role="tab" aria-selected="true">मराठी</button>
+            <button type="button" class="lang-pill" data-lang="hi" data-recipe-lang="hi" role="tab" aria-selected="false">हिंदी</button>
+            <button type="button" class="lang-pill" data-lang="en" data-recipe-lang="en" role="tab" aria-selected="false">English</button>
+          </div>
+        </div>
+
         <div class="recipe-detail-section">
-          <h4>साहित्य / Ingredients</h4>
+          <h4 id="recipe-detail-ingredients-heading">साहित्य</h4>
           <ul class="recipe-ingredients-list recipe-detail-ingredients-grid" id="recipe-detail-ingredients"></ul>
         </div>
 
         <div class="recipe-detail-section recipe-vatan-section" id="recipe-detail-vatan-section" hidden>
-          <h4>वाटण / पूर्वतयारी</h4>
+          <h4 id="recipe-detail-vatan-heading">वाटण / पूर्वतयारी</h4>
           <ul class="recipe-ingredients-list" id="recipe-detail-vatan"></ul>
         </div>
 
         <div class="recipe-detail-section">
-          <h4>कृती / Method</h4>
+          <h4 id="recipe-detail-steps-heading">कृती</h4>
           <ol class="recipe-steps-list" id="recipe-detail-steps"></ol>
         </div>
 
         <div class="recipe-note-box" id="recipe-detail-note-box" hidden>
+          <h4 class="recipe-note-heading" id="recipe-detail-note-heading">सूचना</h4>
           <p class="recipe-note-text" id="recipe-detail-note"></p>
         </div>
 

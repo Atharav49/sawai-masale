@@ -18,6 +18,41 @@ const SHOP_HOURS_CACHE_VERSION = 2;
 const SHOP_NOTE_CACHE_KEY = "sawai_shop_note_v1";
 const EXECUTIVE_PHONES_CACHE_KEY = "sawai_executive_phones_v1";
 const RECIPES_CACHE_KEY = "sawai_recipes_v3";
+const RECIPE_LANG_STORAGE_KEY = "sawai_recipe_lang_v1";
+const RECIPE_TRANSLATION_CACHE_KEY = "sawai_recipe_translations_v1";
+const VALID_RECIPE_LANGS = new Set(["mr", "hi", "en"]);
+const RECIPE_SECTION_HEADINGS = Object.freeze({
+  mr: Object.freeze({
+    recipePrefix: "पाककृती",
+    requiredMasala: "आवश्यक मसाला",
+    ingredients: "साहित्य",
+    vatan: "वाटण / पूर्वतयारी",
+    steps: "कृती",
+    note: "सूचना",
+    order: "येथून ऑर्डर करा",
+    shareButton: "WhatsApp वर शेअर करा"
+  }),
+  hi: Object.freeze({
+    recipePrefix: "रेसिपी",
+    requiredMasala: "आवश्यक मसाला",
+    ingredients: "सामग्री",
+    vatan: "वाटण / पूर्वतैयारी",
+    steps: "विधि",
+    note: "सूचना",
+    order: "यहाँ से ऑर्डर करें",
+    shareButton: "WhatsApp पर शेयर करें"
+  }),
+  en: Object.freeze({
+    recipePrefix: "Recipe",
+    requiredMasala: "Required Masala",
+    ingredients: "Ingredients",
+    vatan: "Masala Paste / Prep",
+    steps: "Method",
+    note: "Note",
+    order: "Order here",
+    shareButton: "Share on WhatsApp"
+  })
+});
 const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
@@ -147,11 +182,16 @@ const recipeDetailSpice = document.querySelector("#recipe-detail-spice");
 const recipeDetailMasalaBadge = document.querySelector("#recipe-detail-masala-badge");
 const recipeDetailTitle = document.querySelector("#recipe-detail-title");
 const recipeDetailEnTitle = document.querySelector("#recipe-detail-en-title");
+const recipeLangSwitch = document.querySelector("#recipe-lang-switch");
+const recipeDetailIngredientsHeading = document.querySelector("#recipe-detail-ingredients-heading");
 const recipeDetailIngredients = document.querySelector("#recipe-detail-ingredients");
 const recipeDetailVatanSection = document.querySelector("#recipe-detail-vatan-section");
+const recipeDetailVatanHeading = document.querySelector("#recipe-detail-vatan-heading");
 const recipeDetailVatan = document.querySelector("#recipe-detail-vatan");
+const recipeDetailStepsHeading = document.querySelector("#recipe-detail-steps-heading");
 const recipeDetailSteps = document.querySelector("#recipe-detail-steps");
 const recipeDetailNoteBox = document.querySelector("#recipe-detail-note-box");
+const recipeDetailNoteHeading = document.querySelector("#recipe-detail-note-heading");
 const recipeDetailNote = document.querySelector("#recipe-detail-note");
 const recipeAddMasalaBtn = document.querySelector("#recipe-add-masala-btn");
 const recipePackStepperWrap = document.querySelector("#recipe-pack-stepper-wrap");
@@ -214,6 +254,50 @@ let recipesCloseTimer = null;
 let isRecipesOverlayClosing = false;
 let activeRecipeDetailFlip = null;
 let recipeDetailCleanupTimer = null;
+let currentRecipeLang = loadSavedRecipeLang();
+let recipeTranslationCache = loadRecipeTranslationCache();
+const recipeTranslationInFlight = new Map();
+let activeRecipeTranslationToken = 0;
+
+function loadSavedRecipeLang() {
+  try {
+    const saved = String(localStorage.getItem(RECIPE_LANG_STORAGE_KEY) || "").trim();
+    if (VALID_RECIPE_LANGS.has(saved)) {
+      return saved;
+    }
+  } catch (error) {
+    // Ignore storage read errors
+  }
+  return "mr";
+}
+
+function saveRecipeLang(lang) {
+  if (!VALID_RECIPE_LANGS.has(lang)) return;
+  try {
+    localStorage.setItem(RECIPE_LANG_STORAGE_KEY, lang);
+  } catch (error) {
+    // Ignore storage write errors
+  }
+}
+
+function loadRecipeTranslationCache() {
+  try {
+    const raw = localStorage.getItem(RECIPE_TRANSLATION_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function persistRecipeTranslationCache() {
+  try {
+    localStorage.setItem(RECIPE_TRANSLATION_CACHE_KEY, JSON.stringify(recipeTranslationCache));
+  } catch (error) {
+    // Ignore storage write errors
+  }
+}
 
 const SEARCH_SYNONYMS = {
   "कांदा": "kanda",
@@ -5157,9 +5241,18 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
       .filter(Boolean);
   };
 
+  const titleHi = String(raw.titleHi || "").trim();
   const ingredients = normalizeLines(raw.ingredients);
+  const ingredientsEn = normalizeLines(raw.ingredientsEn);
+  const ingredientsHi = normalizeLines(raw.ingredientsHi);
   const vatanSteps = normalizeLines(raw.vatanSteps);
+  const vatanEn = normalizeLines(raw.vatanEn || raw.vatanStepsEn);
+  const vatanHi = normalizeLines(raw.vatanHi || raw.vatanStepsHi);
   const steps = normalizeLines(raw.steps);
+  const stepsEn = normalizeLines(raw.stepsEn);
+  const stepsHi = normalizeLines(raw.stepsHi);
+  const noteEn = String(raw.noteEn || "").trim();
+  const noteHi = String(raw.noteHi || "").trim();
   const rawId = raw.id !== undefined && raw.id !== null && String(raw.id).trim()
     ? raw.id
     : `recipe-${fallbackIndex + 1}-${Date.now().toString(36)}`;
@@ -5169,6 +5262,7 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
     id,
     titleMr: titleMr || titleEn,
     titleEn: titleEn || titleMr,
+    titleHi,
     marathiTitle: titleMr || titleEn,
     englishTitle: titleEn || titleMr,
     masalaName,
@@ -5180,9 +5274,17 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
     dishImage,
     image: dishImage,
     ingredients,
+    ingredientsEn,
+    ingredientsHi,
     vatanSteps,
+    vatanEn,
+    vatanHi,
     steps,
-    note
+    stepsEn,
+    stepsHi,
+    note,
+    noteEn,
+    noteHi
   };
 }
 
@@ -5725,6 +5827,7 @@ function closeRecipesOverlay() {
 }
 
 function finalizeRecipeDetailClose() {
+  activeRecipeTranslationToken += 1;
   if (recipeDetailCleanupTimer) {
     clearTimeout(recipeDetailCleanupTimer);
     recipeDetailCleanupTimer = null;
@@ -5743,6 +5846,355 @@ function finalizeRecipeDetailClose() {
   activeRecipeDetailFlip = null;
   if (returnCard && returnCard.isConnected) {
     returnCard.focus({ preventScroll: true });
+  }
+}
+
+function getRecipeTranslationSourceSig(recipe) {
+  return JSON.stringify([
+    recipe.ingredients || [],
+    recipe.vatanSteps || [],
+    recipe.steps || [],
+    recipe.note || ""
+  ]);
+}
+
+function getActiveRecipeLangButton() {
+  if (!recipeLangSwitch) return null;
+  return (
+    recipeLangSwitch.querySelector(".lang-pill.active") ||
+    recipeLangSwitch.querySelector(".lang-pill") ||
+    null
+  );
+}
+
+function moveRecipeLangIndicator(activeBtn, instant = false) {
+  const indicator = document.getElementById("recipe-lang-indicator");
+  if (!indicator || !activeBtn || !activeBtn.parentElement) return;
+  const switcher = activeBtn.parentElement;
+  const width = activeBtn.offsetWidth;
+  if (!width) return;
+
+  const offsetX = activeBtn.offsetLeft - 4;
+  switcher.classList.add("has-sliding-indicator");
+  if (instant || prefersReducedMotion()) {
+    indicator.style.transition = "none";
+  }
+  indicator.style.width = `${width}px`;
+  indicator.style.transform = `translateX(${offsetX}px)`;
+  if (instant || prefersReducedMotion()) {
+    void indicator.offsetWidth;
+    indicator.style.transition = "";
+  }
+}
+
+function updateRecipeLangUI(lang, { instant = false } = {}) {
+  const activeLang = VALID_RECIPE_LANGS.has(lang) ? lang : "mr";
+  let activeBtn = null;
+  if (recipeLangSwitch) {
+    recipeLangSwitch.querySelectorAll(".lang-pill[data-lang]").forEach((btn) => {
+      const isSelected = btn.dataset.lang === activeLang;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-selected", String(isSelected));
+      if (isSelected) {
+        activeBtn = btn;
+      }
+    });
+    if (activeBtn) {
+      moveRecipeLangIndicator(activeBtn, instant);
+    }
+  }
+  const headings = RECIPE_SECTION_HEADINGS[activeLang] || RECIPE_SECTION_HEADINGS.mr;
+  if (recipeDetailIngredientsHeading) recipeDetailIngredientsHeading.textContent = headings.ingredients;
+  if (recipeDetailVatanHeading) recipeDetailVatanHeading.textContent = headings.vatan;
+  if (recipeDetailStepsHeading) recipeDetailStepsHeading.textContent = headings.steps;
+  if (recipeDetailNoteHeading) recipeDetailNoteHeading.textContent = headings.note;
+  if (recipeShareWhatsappBtn) recipeShareWhatsappBtn.textContent = headings.shareButton;
+}
+
+function renderRecipeTranslatedContent(recipe, content) {
+  const ingredients = Array.isArray(content.ingredients) ? content.ingredients : recipe.ingredients;
+  const vatanSteps = Array.isArray(content.vatanSteps) ? content.vatanSteps : recipe.vatanSteps;
+  const steps = Array.isArray(content.steps) ? content.steps : recipe.steps;
+  const note = typeof content.note === "string" ? content.note : recipe.note;
+
+  if (recipeDetailIngredients) {
+    recipeDetailIngredients.replaceChildren();
+    ingredients.forEach((line) => {
+      recipeDetailIngredients.append(makeElement("li", "", line));
+    });
+  }
+
+  if (recipeDetailVatanSection && recipeDetailVatan) {
+    recipeDetailVatan.replaceChildren();
+    if (Array.isArray(vatanSteps) && vatanSteps.length > 0) {
+      vatanSteps.forEach((line) => {
+        recipeDetailVatan.append(makeElement("li", "", line));
+      });
+      recipeDetailVatanSection.hidden = false;
+    } else {
+      recipeDetailVatanSection.hidden = true;
+    }
+  }
+
+  if (recipeDetailSteps) {
+    recipeDetailSteps.replaceChildren();
+    steps.forEach((line) => {
+      recipeDetailSteps.append(makeElement("li", "", line));
+    });
+  }
+
+  if (recipeDetailNoteBox && recipeDetailNote) {
+    if (note) {
+      recipeDetailNote.textContent = note;
+      recipeDetailNoteBox.hidden = false;
+    } else {
+      recipeDetailNote.textContent = "";
+      recipeDetailNoteBox.hidden = true;
+    }
+  }
+}
+
+function renderRecipeTranslatingState(recipe) {
+  if (recipeDetailIngredients) {
+    recipeDetailIngredients.replaceChildren(makeElement("li", "recipe-translating-state", "Translating..."));
+  }
+  if (recipeDetailVatanSection && recipeDetailVatan) {
+    if (Array.isArray(recipe.vatanSteps) && recipe.vatanSteps.length > 0) {
+      recipeDetailVatan.replaceChildren(makeElement("li", "recipe-translating-state", "Translating..."));
+      recipeDetailVatanSection.hidden = false;
+    } else {
+      recipeDetailVatan.replaceChildren();
+      recipeDetailVatanSection.hidden = true;
+    }
+  }
+  if (recipeDetailSteps) {
+    recipeDetailSteps.replaceChildren(makeElement("li", "recipe-translating-state", "Translating..."));
+  }
+  if (recipeDetailNoteBox && recipeDetailNote) {
+    if (recipe.note) {
+      recipeDetailNote.textContent = "Translating...";
+      recipeDetailNoteBox.hidden = false;
+    } else {
+      recipeDetailNote.textContent = "";
+      recipeDetailNoteBox.hidden = true;
+    }
+  }
+}
+
+function getStaticRecipeTranslation(recipe, lang) {
+  const isEn = lang === "en";
+  const staticIngredients = isEn ? recipe.ingredientsEn : recipe.ingredientsHi;
+  const staticVatan = isEn ? recipe.vatanEn : recipe.vatanHi;
+  const staticSteps = isEn ? recipe.stepsEn : recipe.stepsHi;
+  const staticNote = isEn ? recipe.noteEn : recipe.noteHi;
+
+  const hasIngredients = Array.isArray(staticIngredients) && staticIngredients.length > 0;
+  const hasVatan = !Array.isArray(recipe.vatanSteps) || recipe.vatanSteps.length === 0
+    || (Array.isArray(staticVatan) && staticVatan.length > 0);
+  const hasSteps = Array.isArray(staticSteps) && staticSteps.length > 0;
+  const hasNote = !recipe.note || Boolean(staticNote);
+
+  return {
+    isComplete: hasIngredients && hasVatan && hasSteps && hasNote,
+    ingredients: hasIngredients ? staticIngredients : null,
+    vatanSteps: Array.isArray(staticVatan) && staticVatan.length > 0 ? staticVatan : null,
+    steps: hasSteps ? staticSteps : null,
+    note: staticNote || ""
+  };
+}
+
+function splitTextIntoTranslationChunks(lines, maxChars = 420) {
+  const chunks = [];
+  let current = [];
+  let currentLen = 0;
+
+  lines.forEach((line) => {
+    const clean = String(line || "").trim();
+    if (!clean) return;
+    if (current.length > 0 && currentLen + clean.length + 1 > maxChars) {
+      chunks.push(current.join("\n"));
+      current = [clean];
+      currentLen = clean.length;
+    } else {
+      current.push(clean);
+      currentLen += (current.length > 1 ? 1 : 0) + clean.length;
+    }
+  });
+
+  if (current.length > 0) {
+    chunks.push(current.join("\n"));
+  }
+  return chunks;
+}
+
+async function fetchTranslatedChunk(text, targetLang) {
+  const clean = String(text || "").trim();
+  if (!clean) return "";
+
+  try {
+    const googleUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=mr&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`;
+    const response = await fetch(googleUrl);
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        const joined = data[0]
+          .map((segment) => (Array.isArray(segment) && typeof segment[0] === "string" ? segment[0] : ""))
+          .join("")
+          .trim();
+        if (joined) return joined;
+      }
+    }
+  } catch (error) {
+    // Fall back to MyMemory endpoint below
+  }
+
+  const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${encodeURIComponent(`mr|${targetLang}`)}`;
+  const fallbackResponse = await fetch(myMemoryUrl);
+  if (!fallbackResponse.ok) {
+    throw new Error(`Translation request failed with status ${fallbackResponse.status}`);
+  }
+  const fallbackData = await fallbackResponse.json();
+  const translated = fallbackData && fallbackData.responseData && typeof fallbackData.responseData.translatedText === "string"
+    ? fallbackData.responseData.translatedText.trim()
+    : "";
+  if (!translated) {
+    throw new Error("Empty translation response.");
+  }
+  return translated;
+}
+
+async function translateRecipeLinesArray(lines, targetLang) {
+  if (!Array.isArray(lines) || lines.length === 0) return [];
+  const chunks = splitTextIntoTranslationChunks(lines, 420);
+  const translatedChunks = await Promise.all(chunks.map((chunk) => fetchTranslatedChunk(chunk, targetLang)));
+  return translatedChunks
+    .flatMap((chunkText) => String(chunkText || "").split(/\r?\n/))
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+async function fetchAndCacheRecipeTranslation(recipe, lang, sourceSig) {
+  const cacheKey = `${recipe.id}:${lang}`;
+  const inFlightKey = `${cacheKey}:${sourceSig}`;
+  if (recipeTranslationInFlight.has(inFlightKey)) {
+    return recipeTranslationInFlight.get(inFlightKey);
+  }
+
+  const task = (async () => {
+    const staticData = getStaticRecipeTranslation(recipe, lang);
+    const defaultTitle = lang === "en"
+      ? (recipe.titleEn || recipe.titleMr)
+      : (recipe.titleHi || "");
+    const [title, ingredients, vatanSteps, steps, note] = await Promise.all([
+      defaultTitle
+        ? Promise.resolve(defaultTitle)
+        : (recipe.titleMr ? fetchTranslatedChunk(recipe.titleMr, lang) : Promise.resolve("")),
+      staticData.ingredients
+        ? Promise.resolve(staticData.ingredients)
+        : translateRecipeLinesArray(recipe.ingredients, lang),
+      staticData.vatanSteps
+        ? Promise.resolve(staticData.vatanSteps)
+        : translateRecipeLinesArray(recipe.vatanSteps, lang),
+      staticData.steps
+        ? Promise.resolve(staticData.steps)
+        : translateRecipeLinesArray(recipe.steps, lang),
+      staticData.note
+        ? Promise.resolve(staticData.note)
+        : (recipe.note ? fetchTranslatedChunk(recipe.note, lang) : Promise.resolve(""))
+    ]);
+
+    const translatedPayload = {
+      sourceSig,
+      title: title || (lang === "en" ? recipe.titleEn : recipe.titleMr),
+      ingredients,
+      vatanSteps,
+      steps,
+      note
+    };
+    recipeTranslationCache[cacheKey] = translatedPayload;
+    persistRecipeTranslationCache();
+    return translatedPayload;
+  })();
+
+  recipeTranslationInFlight.set(inFlightKey, task);
+  try {
+    return await task;
+  } finally {
+    recipeTranslationInFlight.delete(inFlightKey);
+  }
+}
+
+async function applyRecipeDetailLanguage(recipe, lang = currentRecipeLang, { instantIndicator = false } = {}) {
+  if (!recipe) return;
+  const targetLang = VALID_RECIPE_LANGS.has(lang) ? lang : "mr";
+  currentRecipeLang = targetLang;
+  saveRecipeLang(targetLang);
+
+  activeRecipeTranslationToken += 1;
+  const requestToken = activeRecipeTranslationToken;
+  updateRecipeLangUI(targetLang, { instant: instantIndicator });
+
+  if (targetLang === "mr") {
+    renderRecipeTranslatedContent(recipe, {
+      ingredients: recipe.ingredients,
+      vatanSteps: recipe.vatanSteps,
+      steps: recipe.steps,
+      note: recipe.note
+    });
+    return;
+  }
+
+  const staticData = getStaticRecipeTranslation(recipe, targetLang);
+  if (staticData.isComplete) {
+    renderRecipeTranslatedContent(recipe, {
+      ingredients: staticData.ingredients,
+      vatanSteps: staticData.vatanSteps || [],
+      steps: staticData.steps,
+      note: staticData.note
+    });
+    return;
+  }
+
+  const cacheKey = `${recipe.id}:${targetLang}`;
+  const sourceSig = getRecipeTranslationSourceSig(recipe);
+  const cached = recipeTranslationCache[cacheKey];
+  if (cached && cached.sourceSig === sourceSig) {
+    renderRecipeTranslatedContent(recipe, {
+      ingredients: staticData.ingredients || cached.ingredients,
+      vatanSteps: staticData.vatanSteps || cached.vatanSteps,
+      steps: staticData.steps || cached.steps,
+      note: staticData.note || cached.note
+    });
+    return;
+  }
+
+  renderRecipeTranslatingState(recipe);
+  try {
+    const translated = await fetchAndCacheRecipeTranslation(recipe, targetLang, sourceSig);
+    if (
+      requestToken !== activeRecipeTranslationToken ||
+      activeRecipeDetailId !== recipe.id ||
+      currentRecipeLang !== targetLang
+    ) {
+      return;
+    }
+    renderRecipeTranslatedContent(recipe, translated);
+  } catch (error) {
+    console.warn("Could not translate recipe automatically.", error);
+    if (
+      requestToken !== activeRecipeTranslationToken ||
+      activeRecipeDetailId !== recipe.id ||
+      currentRecipeLang !== targetLang
+    ) {
+      return;
+    }
+    renderRecipeTranslatedContent(recipe, {
+      ingredients: staticData.ingredients || recipe.ingredients,
+      vatanSteps: staticData.vatanSteps || recipe.vatanSteps,
+      steps: staticData.steps || recipe.steps,
+      note: staticData.note || recipe.note
+    });
+    showStoreToast("Translation unavailable offline. Showing Marathi.");
   }
 }
 
@@ -5823,41 +6275,7 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
     recipeDetailEnTitle.hidden = !showEn;
   }
 
-  if (recipeDetailIngredients) {
-    recipeDetailIngredients.replaceChildren();
-    recipe.ingredients.forEach((line) => {
-      recipeDetailIngredients.append(makeElement("li", "", line));
-    });
-  }
-
-  if (recipeDetailVatanSection && recipeDetailVatan) {
-    recipeDetailVatan.replaceChildren();
-    if (Array.isArray(recipe.vatanSteps) && recipe.vatanSteps.length > 0) {
-      recipe.vatanSteps.forEach((line) => {
-        recipeDetailVatan.append(makeElement("li", "", line));
-      });
-      recipeDetailVatanSection.hidden = false;
-    } else {
-      recipeDetailVatanSection.hidden = true;
-    }
-  }
-
-  if (recipeDetailSteps) {
-    recipeDetailSteps.replaceChildren();
-    recipe.steps.forEach((line) => {
-      recipeDetailSteps.append(makeElement("li", "", line));
-    });
-  }
-
-  if (recipeDetailNoteBox && recipeDetailNote) {
-    if (recipe.note) {
-      recipeDetailNote.textContent = recipe.note;
-      recipeDetailNoteBox.hidden = false;
-    } else {
-      recipeDetailNote.textContent = "";
-      recipeDetailNoteBox.hidden = true;
-    }
-  }
+  void applyRecipeDetailLanguage(recipe, currentRecipeLang, { instantIndicator: true });
 
   recipeDetailModal.classList.remove("is-open");
   if (recipeDetailCard) {
@@ -5867,6 +6285,8 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
   }
   recipeDetailModal.hidden = false;
   syncRecipeDetailPackControl();
+  moveRecipeLangIndicator(getActiveRecipeLangButton(), true);
+  requestAnimationFrame(() => moveRecipeLangIndicator(getActiveRecipeLangButton(), true));
   if (recipeDetailCard) {
     recipeDetailCard.scrollTop = 0;
   }
@@ -6046,35 +6466,146 @@ function closeRecipeFormModal() {
   editingRecipeId = null;
 }
 
-function buildRecipeWhatsAppShareText(recipe, linked) {
-  const shopUrl = window.location.href.split("#")[0];
-  const headerLine = recipe.titleEn && recipe.titleEn !== recipe.titleMr
-    ? `*${recipe.titleMr} (${recipe.titleEn})*`
-    : `*${recipe.titleMr}*`;
-  const parts = [
-    headerLine,
-    `मसाला: ${linked.badgeLabel}`,
-    recipe.prepTime ? `वेळ: ${recipe.prepTime}` : "",
-    "",
-    "*आवश्यक सामग्री:*",
-    recipe.ingredients.map((item) => `- ${item}`).join("\n")
-  ].filter((line) => line !== null);
+function readVisibleRecipeModalContent(recipe, lang) {
+  const isTranslatingList = (listEl) => !listEl || Boolean(listEl.querySelector(".recipe-translating-state"));
+  const readListLines = (listEl) => [...listEl.querySelectorAll("li")]
+    .map((li) => String(li.textContent || "").trim())
+    .filter(Boolean);
 
-  if (Array.isArray(recipe.vatanSteps) && recipe.vatanSteps.length > 0) {
-    parts.push("", "*वाटण / पूर्वतयारी:*", recipe.vatanSteps.map((line) => `- ${line}`).join("\n"));
+  if (isTranslatingList(recipeDetailIngredients) || isTranslatingList(recipeDetailSteps)) {
+    return null;
+  }
+
+  const ingredients = readListLines(recipeDetailIngredients);
+  const steps = readListLines(recipeDetailSteps);
+  if (ingredients.length === 0 || steps.length === 0) {
+    return null;
+  }
+
+  let vatanSteps = [];
+  if (recipeDetailVatanSection && !recipeDetailVatanSection.hidden && recipeDetailVatan && !isTranslatingList(recipeDetailVatan)) {
+    vatanSteps = readListLines(recipeDetailVatan);
+  }
+
+  let note = "";
+  if (recipeDetailNoteBox && !recipeDetailNoteBox.hidden && recipeDetailNote) {
+    const visibleNote = String(recipeDetailNote.textContent || "").trim();
+    if (visibleNote && visibleNote !== "Translating...") {
+      note = visibleNote;
+    }
+  }
+
+  const fallbackTitle = lang === "en"
+    ? (recipe.titleEn || recipe.titleMr)
+    : (recipe.titleHi || recipe.titleMr);
+
+  return {
+    title: fallbackTitle,
+    ingredients,
+    vatanSteps,
+    steps,
+    note
+  };
+}
+
+function getReadyRecipeContentForLang(recipe, lang) {
+  if (lang === "mr") {
+    return {
+      title: recipe.titleMr || recipe.titleEn,
+      ingredients: recipe.ingredients,
+      vatanSteps: recipe.vatanSteps,
+      steps: recipe.steps,
+      note: recipe.note
+    };
+  }
+
+  const staticData = getStaticRecipeTranslation(recipe, lang);
+  if (staticData.isComplete) {
+    return {
+      title: lang === "en" ? (recipe.titleEn || recipe.titleMr) : (recipe.titleHi || recipe.titleMr),
+      ingredients: staticData.ingredients,
+      vatanSteps: staticData.vatanSteps || [],
+      steps: staticData.steps,
+      note: staticData.note
+    };
+  }
+
+  const cacheKey = `${recipe.id}:${lang}`;
+  const sourceSig = getRecipeTranslationSourceSig(recipe);
+  const cached = recipeTranslationCache[cacheKey];
+  if (cached && cached.sourceSig === sourceSig) {
+    return {
+      title: cached.title || (lang === "en" ? (recipe.titleEn || recipe.titleMr) : (recipe.titleHi || recipe.titleMr)),
+      ingredients: staticData.ingredients || cached.ingredients,
+      vatanSteps: staticData.vatanSteps || cached.vatanSteps,
+      steps: staticData.steps || cached.steps,
+      note: staticData.note || cached.note
+    };
+  }
+
+  return null;
+}
+
+function formatLocalizedRecipeNoteLine(rawNote, lang, noteLabel) {
+  const clean = String(rawNote || "").trim();
+  if (!clean) return "";
+  if (lang === "en") {
+    const stripped = clean.replace(/^(note|tip)\s*:\s*/i, "").trim();
+    return `${noteLabel}: ${stripped || clean}`;
+  }
+  if (lang === "hi") {
+    const stripped = clean.replace(/^(सूचना|सुझाव|नोट|टिप्पणी)\s*:\s*/i, "").trim();
+    return `${noteLabel}: ${stripped || clean}`;
+  }
+  if (/^(सूचना|टीप|विशेष नोंद)\s*:/i.test(clean)) {
+    return clean;
+  }
+  return `${noteLabel}: ${clean}`;
+}
+
+function buildRecipeWhatsAppShareText(recipe, linked, lang = currentRecipeLang, localizedContent = null) {
+  const activeLang = VALID_RECIPE_LANGS.has(lang) ? lang : "mr";
+  const labels = RECIPE_SECTION_HEADINGS[activeLang] || RECIPE_SECTION_HEADINGS.mr;
+  const content = localizedContent || getReadyRecipeContentForLang(recipe, activeLang) || readVisibleRecipeModalContent(recipe, activeLang) || {
+    title: activeLang === "en" ? (recipe.titleEn || recipe.titleMr) : recipe.titleMr,
+    ingredients: recipe.ingredients,
+    vatanSteps: recipe.vatanSteps,
+    steps: recipe.steps,
+    note: recipe.note
+  };
+
+  const orderUrl = (window.location.origin && window.location.origin !== "null")
+    ? window.location.origin
+    : window.location.href.split("#")[0];
+  const displayTitle = String(content.title || recipe.titleMr || recipe.titleEn || "").trim();
+  const masalaDisplayName = activeLang === "en" && linked.baseProduct && linked.baseProduct.englishName
+    ? linked.baseProduct.englishName
+    : linked.badgeLabel;
+
+  const parts = [
+    `*${labels.recipePrefix}: ${displayTitle}*`,
+    `${labels.requiredMasala}: ${masalaDisplayName}`,
+    "",
+    `*${labels.ingredients}:*`,
+    (content.ingredients || []).map((item) => `- ${item}`).join("\n")
+  ];
+
+  if (Array.isArray(content.vatanSteps) && content.vatanSteps.length > 0) {
+    parts.push("", `*${labels.vatan}:*`, content.vatanSteps.map((line) => `- ${line}`).join("\n"));
   }
 
   parts.push(
     "",
-    "*बनविण्याची कृती:*",
-    recipe.steps.map((step, idx) => `${idx + 1}. ${step}`).join("\n")
+    `*${labels.steps}:*`,
+    (content.steps || []).map((step, idx) => `${idx + 1}. ${step}`).join("\n")
   );
 
-  if (recipe.note) {
-    parts.push("", recipe.note);
+  const formattedNote = formatLocalizedRecipeNoteLine(content.note, activeLang, labels.note);
+  if (formattedNote) {
+    parts.push("", formattedNote);
   }
 
-  parts.push("", `सवाई मसाले ऑनलाइन ऑर्डर करा: ${shopUrl}`);
+  parts.push("", `${labels.order}: ${orderUrl}`);
   return parts.join("\n");
 }
 
@@ -6201,10 +6732,16 @@ function initRecipesFeature() {
 
   window.addEventListener("resize", () => {
     moveRecipeFilterIndicator(getActiveRecipeFilterPill(), true);
+    if (recipeDetailModal && !recipeDetailModal.hidden) {
+      moveRecipeLangIndicator(getActiveRecipeLangButton(), true);
+    }
   });
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       moveRecipeFilterIndicator(getActiveRecipeFilterPill(), true);
+      if (recipeDetailModal && !recipeDetailModal.hidden) {
+        moveRecipeLangIndicator(getActiveRecipeLangButton(), true);
+      }
     });
   }
 
@@ -6264,6 +6801,25 @@ function initRecipesFeature() {
   if (recipeModalClose) {
     recipeModalClose.addEventListener("click", closeRecipeDetailModal);
   }
+  if (recipeLangSwitch) {
+    recipeLangSwitch.addEventListener("click", (event) => {
+      const btn = event.target.closest(".lang-pill[data-lang]");
+      if (!btn) return;
+      const nextLang = btn.dataset.lang || "mr";
+      const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
+      if (!recipe) {
+        currentRecipeLang = VALID_RECIPE_LANGS.has(nextLang) ? nextLang : "mr";
+        saveRecipeLang(currentRecipeLang);
+        updateRecipeLangUI(currentRecipeLang, { instant: false });
+        return;
+      }
+      if (nextLang === currentRecipeLang) {
+        moveRecipeLangIndicator(btn, false);
+        return;
+      }
+      void applyRecipeDetailLanguage(recipe, nextLang, { instantIndicator: false });
+    });
+  }
   if (recipeDetailCloseBtn) {
     recipeDetailCloseBtn.addEventListener("click", closeRecipeDetailModal);
   }
@@ -6295,11 +6851,37 @@ function initRecipesFeature() {
   }
 
   if (recipeShareWhatsappBtn) {
-    recipeShareWhatsappBtn.addEventListener("click", () => {
+    recipeShareWhatsappBtn.addEventListener("click", async () => {
       const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
       if (!recipe) return;
       const linked = resolveRecipeLinkedProduct(recipe);
-      const messageText = buildRecipeWhatsAppShareText(recipe, linked);
+      const targetLang = VALID_RECIPE_LANGS.has(currentRecipeLang) ? currentRecipeLang : "mr";
+      let shareContent = getReadyRecipeContentForLang(recipe, targetLang);
+
+      if (!shareContent && targetLang !== "mr") {
+        const originalBtnText = recipeShareWhatsappBtn.textContent;
+        recipeShareWhatsappBtn.disabled = true;
+        try {
+          shareContent = await fetchAndCacheRecipeTranslation(
+            recipe,
+            targetLang,
+            getRecipeTranslationSourceSig(recipe)
+          );
+        } catch (error) {
+          shareContent = readVisibleRecipeModalContent(recipe, targetLang);
+        } finally {
+          recipeShareWhatsappBtn.disabled = false;
+          if (recipeShareWhatsappBtn.textContent === originalBtnText) {
+            updateRecipeLangUI(currentRecipeLang, { instant: true });
+          }
+        }
+      }
+
+      if (!shareContent) {
+        shareContent = readVisibleRecipeModalContent(recipe, targetLang);
+      }
+
+      const messageText = buildRecipeWhatsAppShareText(recipe, linked, targetLang, shareContent);
       const waUrl = `https://wa.me/?text=${encodeURIComponent(messageText)}`;
       window.open(waUrl, "_blank", "noopener,noreferrer");
     });
@@ -6400,6 +6982,7 @@ function initRecipesFeature() {
     });
   }
 
+  updateRecipeLangUI(currentRecipeLang, { instant: true });
   renderCart();
   renderRecipesGrid();
 }

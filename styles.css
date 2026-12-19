@@ -4301,6 +4301,72 @@ body.is-owner-mode .site-header {
   font-weight: 700;
   color: #ffffff;
 }
+.recipe-lang-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.recipe-lang-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(23, 20, 14, 0.08);
+  border: 1px solid rgba(23, 20, 14, 0.12);
+}
+.lang-slider-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  border-radius: 9999px;
+  background: #17140e;
+  pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+              width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  z-index: 0;
+}
+.lang-pill {
+  position: relative;
+  z-index: 1;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #17140e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.22s ease;
+}
+.lang-pill:hover:not(.active),
+.lang-pill:focus-visible:not(.active) {
+  color: #5d1916;
+}
+.lang-pill.active {
+  color: #f4c542;
+}
+.recipe-lang-switcher:not(.has-sliding-indicator) .lang-pill.active {
+  background: #17140e;
+}
+.recipe-translating-state {
+  color: #6b6154;
+  font-style: italic;
+  font-weight: 500;
+  list-style: none;
+}
+.recipe-note-heading {
+  margin: 0 0 6px;
+  color: #17140e;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .recipe-detail-title {
   margin: 0;
   color: #17140e;
