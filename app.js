@@ -5068,6 +5068,8 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
   const rawCategory = String(raw.category || "").trim();
   const category = VALID_RECIPE_CATEGORIES.has(rawCategory) ? rawCategory : "Veg";
   const prepTime = String(raw.prepTime || "").trim();
+  const servings = String(raw.servings || "").trim();
+  const spiceLevel = String(raw.spiceLevel || "").trim();
   const masalaName = String(raw.masalaName || raw.linkedLabel || "").trim();
   const linkedProductBaseId = String(raw.linkedProductBaseId || "").trim();
   const dishImage = String(raw.dishImage || raw.image || "").trim();
@@ -5101,6 +5103,8 @@ function normalizeRecipeEntry(raw, fallbackIndex = 0) {
     linkedProductBaseId,
     category,
     prepTime,
+    servings,
+    spiceLevel,
     dishImage,
     image: dishImage,
     ingredients,
@@ -5174,7 +5178,10 @@ const recipeDetailModal = document.querySelector("#recipe-detail-modal");
 const recipeDetailCard = recipeDetailModal ? recipeDetailModal.querySelector(".recipe-detail-card") : null;
 const recipeDetailImg = document.querySelector("#recipe-detail-img");
 const recipeDetailCategory = document.querySelector("#recipe-detail-category");
+const recipeDetailMeta = document.querySelector("#recipe-detail-meta");
 const recipeDetailTime = document.querySelector("#recipe-detail-time");
+const recipeDetailServings = document.querySelector("#recipe-detail-servings");
+const recipeDetailSpice = document.querySelector("#recipe-detail-spice");
 const recipeDetailMasalaBadge = document.querySelector("#recipe-detail-masala-badge");
 const recipeDetailTitle = document.querySelector("#recipe-detail-title");
 const recipeDetailEnTitle = document.querySelector("#recipe-detail-en-title");
@@ -5195,6 +5202,8 @@ const recipeInputMarathi = document.querySelector("#recipe-input-marathi");
 const recipeInputEnglish = document.querySelector("#recipe-input-english");
 const recipeInputCategory = document.querySelector("#recipe-input-category");
 const recipeInputPreptime = document.querySelector("#recipe-input-preptime");
+const recipeInputServings = document.querySelector("#recipe-input-servings");
+const recipeInputSpice = document.querySelector("#recipe-input-spice");
 const recipeInputProduct = document.querySelector("#recipe-input-product");
 const recipeInputImage = document.querySelector("#recipe-input-image");
 const recipeInputIngredients = document.querySelector("#recipe-input-ingredients");
@@ -5352,6 +5361,11 @@ function syncRecipeSearchClearButton() {
   recipesSearchClear.hidden = !String(recipeSearchQuery || "").trim();
 }
 
+function addToCart(productId, quantity = 1) {
+  const safeQty = Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
+  setCartQuantity(productId, getCartQuantity(productId) + safeQty);
+}
+
 function addRecipeMasalaToCart(recipe) {
   if (!recipe) return;
   const linked = resolveRecipeLinkedProduct(recipe);
@@ -5359,8 +5373,7 @@ function addRecipeMasalaToCart(recipe) {
     showStoreToast("Linked product was not found in the catalog.");
     return;
   }
-  const nextQty = getCartQuantity(linked.addVariant.id) + 1;
-  setCartQuantity(linked.addVariant.id, nextQty);
+  addToCart(linked.addVariant.id, 1);
   if (linked.addVariant.available !== false) {
     showStoreToast(`${linked.addVariant.name} (${linked.addVariant.unit}) added to cart`, { checkIcon: true });
   }
@@ -5383,9 +5396,7 @@ async function persistRecipesList(nextRecipes) {
 
 function createDietBadgeElement(category, extraClass = "") {
   const isNonVeg = String(category || "").trim() === "Non-Veg";
-  const labelText = isNonVeg
-    ? "Non-Veg"
-    : (String(category || "").trim() === "Misal & Snacks" ? "Misal & Snacks" : "Veg");
+  const labelText = isNonVeg ? "Non-Veg" : "Veg";
   const badge = makeElement(
     "span",
     `diet-badge ${isNonVeg ? "diet-non-veg" : "diet-veg"}${extraClass ? ` ${extraClass}` : ""}`
@@ -5435,8 +5446,9 @@ function renderRecipesGrid() {
     );
     media.append(img);
     media.append(createDietBadgeElement(recipe.category, "recipe-card-category"));
-    if (recipe.prepTime) {
-      media.append(makeElement("span", "recipe-card-meta-pill", recipe.prepTime));
+    const cardMetaText = [recipe.prepTime, recipe.servings].filter(Boolean).join(" • ");
+    if (cardMetaText) {
+      media.append(makeElement("span", "recipe-card-meta-pill", cardMetaText));
     }
 
     const body = makeElement("div", "recipe-card-body");
@@ -5644,9 +5656,7 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
   );
   if (recipeDetailCategory) {
     const isNonVeg = recipe.category === "Non-Veg";
-    const labelText = isNonVeg
-      ? "Non-Veg"
-      : (recipe.category === "Misal & Snacks" ? "Misal & Snacks" : "Veg");
+    const labelText = isNonVeg ? "Non-Veg" : "Veg";
     recipeDetailCategory.className = `diet-badge ${isNonVeg ? "diet-non-veg" : "diet-veg"} recipe-detail-category-badge`;
     const icon = makeElement("span", "diet-icon");
     icon.setAttribute("aria-hidden", "true");
@@ -5655,12 +5665,33 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
   }
   if (recipeDetailTime) {
     if (recipe.prepTime) {
-      recipeDetailTime.textContent = `Prep: ${recipe.prepTime}`;
+      recipeDetailTime.textContent = recipe.prepTime;
       recipeDetailTime.hidden = false;
     } else {
       recipeDetailTime.textContent = "";
       recipeDetailTime.hidden = true;
     }
+  }
+  if (recipeDetailServings) {
+    if (recipe.servings) {
+      recipeDetailServings.textContent = recipe.servings;
+      recipeDetailServings.hidden = false;
+    } else {
+      recipeDetailServings.textContent = "";
+      recipeDetailServings.hidden = true;
+    }
+  }
+  if (recipeDetailSpice) {
+    if (recipe.spiceLevel) {
+      recipeDetailSpice.textContent = recipe.spiceLevel;
+      recipeDetailSpice.hidden = false;
+    } else {
+      recipeDetailSpice.textContent = "";
+      recipeDetailSpice.hidden = true;
+    }
+  }
+  if (recipeDetailMeta) {
+    recipeDetailMeta.hidden = !(recipe.prepTime || recipe.servings || recipe.spiceLevel);
   }
   if (recipeDetailMasalaBadge) recipeDetailMasalaBadge.textContent = linked.badgeLabel;
   if (recipeDetailTitle) recipeDetailTitle.textContent = recipe.titleMr;
@@ -5707,7 +5738,8 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
   }
 
   if (recipeAddMasalaBtn) {
-    recipeAddMasalaBtn.textContent = `Add ${linked.badgeLabel} to Cart`;
+    recipeAddMasalaBtn.textContent = "+ Add Pack";
+    recipeAddMasalaBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
     recipeAddMasalaBtn.disabled = !linked.addVariant;
   }
 
@@ -5853,6 +5885,8 @@ function openRecipeFormModal(mode, recipeId = null) {
     if (recipeInputEnglish) recipeInputEnglish.value = existing.titleEn;
     if (recipeInputCategory) recipeInputCategory.value = existing.category;
     if (recipeInputPreptime) recipeInputPreptime.value = existing.prepTime || "";
+    if (recipeInputServings) recipeInputServings.value = existing.servings || "";
+    if (recipeInputSpice) recipeInputSpice.value = existing.spiceLevel || "";
     populateRecipeProductOptions(existing.linkedProductBaseId || (linked.baseProduct ? linked.baseProduct.baseId : ""));
     if (recipeInputImage) recipeInputImage.value = existing.dishImage || existing.image || "";
     if (recipeInputIngredients) recipeInputIngredients.value = existing.ingredients.join("\n");
@@ -5865,6 +5899,8 @@ function openRecipeFormModal(mode, recipeId = null) {
     recipeForm.reset();
     if (recipeInputCategory) recipeInputCategory.value = "Veg";
     if (recipeInputPreptime) recipeInputPreptime.value = "";
+    if (recipeInputServings) recipeInputServings.value = "";
+    if (recipeInputSpice) recipeInputSpice.value = "";
     if (recipeInputVatan) recipeInputVatan.value = "";
     if (recipeInputNote) recipeInputNote.value = "";
     populateRecipeProductOptions("");
@@ -6148,6 +6184,8 @@ function initRecipesFeature() {
       const titleEn = recipeInputEnglish ? recipeInputEnglish.value.trim() : "";
       const category = recipeInputCategory ? recipeInputCategory.value : "Veg";
       const prepTime = recipeInputPreptime ? recipeInputPreptime.value.trim() : "";
+      const servings = recipeInputServings ? recipeInputServings.value.trim() : "";
+      const spiceLevel = recipeInputSpice ? recipeInputSpice.value.trim() : "";
       const linkedProductBaseId = recipeInputProduct ? recipeInputProduct.value.trim() : "";
       const image = recipeInputImage ? recipeInputImage.value.trim() : "";
       const ingredients = recipeInputIngredients
@@ -6183,6 +6221,8 @@ function initRecipesFeature() {
         titleEn,
         category,
         prepTime,
+        servings,
+        spiceLevel,
         linkedProductBaseId,
         masalaName,
         dishImage: image,

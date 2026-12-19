@@ -3568,15 +3568,29 @@ body.is-owner-mode .site-header {
   border-color: #f4c542;
   transform: translateY(-1px);
 }
+.recipes-topbar-title-group {
+  justify-self: center;
+  text-align: center;
+  min-width: 0;
+}
 .recipes-topbar-title {
   margin: 0;
-  justify-self: center;
   color: #f8f6f2;
   font-family: var(--serif);
-  font-size: clamp(18px, 2.2vw, 23px);
+  font-size: clamp(18px, 2.2vw, 22px);
   font-weight: 400;
-  line-height: 1.25;
-  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recipes-topbar-subtitle {
+  display: block;
+  margin-top: 2px;
+  color: rgba(244, 197, 66, 0.84);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3839,6 +3853,12 @@ body.is-owner-mode .site-header {
   height: 100%;
   object-fit: cover;
   object-position: center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.recipe-card:hover .recipe-card-media img:not(.is-fallback),
+.recipe-card:focus-visible .recipe-card-media img:not(.is-fallback),
+.recipe-card:active .recipe-card-media img:not(.is-fallback) {
+  transform: scale(1.06);
 }
 .recipe-card-media img.is-fallback {
   object-fit: contain;
@@ -4059,6 +4079,9 @@ body.is-owner-mode .site-header {
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
   will-change: transform, opacity;
 }
+.recipe-modal-backdrop:not(.is-open) .recipe-detail-card {
+  transform: translateY(16px) scale(0.97);
+}
 .recipe-detail-media {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -4094,9 +4117,13 @@ body.is-owner-mode .site-header {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-top: 10px;
 }
-.recipe-meta-time {
+.recipe-detail-meta[hidden] {
+  display: none;
+}
+.recipe-meta-time,
+.recipe-meta-spice {
   padding: 4px 10px;
   border-radius: 9999px;
   background: #f5f2e9;
@@ -4105,13 +4132,68 @@ body.is-owner-mode .site-header {
   font-size: 11.5px;
   font-weight: 600;
 }
-.recipe-meta-masala {
-  padding: 4px 11px;
-  border-radius: 9999px;
-  background: #17140e;
-  color: #f4c542;
-  font-size: 11.5px;
+.recipe-meta-spice {
+  background: rgba(93, 25, 22, 0.08);
+  border-color: rgba(93, 25, 22, 0.16);
+  color: #5d1916;
+}
+.recipe-masala-pack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid #e4d4b3;
+  border-radius: 14px;
+  background: #f5f2e9;
+}
+.recipe-masala-pack-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.recipe-masala-pack-label {
+  color: #6b6154;
+  font-size: 10.5px;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.recipe-masala-pack-name {
+  color: #17140e;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.recipe-add-pack-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1.5px solid #d49b38;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f4c542 0%, #f2c94c 100%);
+  color: #17140e;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(212, 155, 56, 0.24);
+  transition: transform 0.14s ease, filter 0.16s ease;
+}
+.recipe-add-pack-btn:hover:not(:disabled),
+.recipe-add-pack-btn:focus-visible:not(:disabled) {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+.recipe-add-pack-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .recipe-detail-title {
   margin: 0;
@@ -4150,7 +4232,15 @@ body.is-owner-mode .site-header {
   font-size: 13.5px;
   line-height: 1.65;
 }
-.recipe-ingredients-list li + li,
+.recipe-detail-ingredients-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+}
+.recipe-detail-ingredients-grid li + li {
+  margin-top: 0;
+}
+.recipe-ingredients-list:not(.recipe-detail-ingredients-grid) li + li,
 .recipe-steps-list li + li {
   margin-top: 6px;
 }
@@ -4178,50 +4268,21 @@ body.is-owner-mode .site-header {
 }
 .recipe-detail-actions {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  flex-direction: row;
+  align-items: center;
   gap: 10px;
   margin-top: 20px;
-  padding: 14px 16px;
+  padding-top: 16px;
   border-top: 1px solid #e6dfd1;
 }
-.recipe-add-masala-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: auto;
-  min-height: 44px;
-  max-height: 52px;
-  padding: 12px 20px;
-  border: 1.5px solid #d49b38;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #f4c542 0%, #d49b38 100%);
-  color: #17140e;
-  font-size: 0.9rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  cursor: pointer;
-  box-shadow: 0 6px 16px rgba(212, 155, 56, 0.28);
-  transition: transform 0.14s ease, filter 0.16s ease;
-}
-.recipe-add-masala-btn:hover,
-.recipe-add-masala-btn:focus-visible {
-  filter: brightness(1.04);
-  transform: translateY(-1px);
-}
 .recipe-whatsapp-btn {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
   height: auto;
   min-height: 44px;
-  max-height: 52px;
-  padding: 12px 20px;
+  padding: 10px 18px;
   border: 1px solid #1f8749;
   border-radius: 12px;
   background: #259c56;
@@ -4243,7 +4304,7 @@ body.is-owner-mode .site-header {
   align-items: center;
   justify-content: center;
   min-height: 42px;
-  padding: 9px 16px;
+  padding: 9px 18px;
   border: 1px solid #dfd2b9;
   border-radius: 12px;
   background: #ffffff;
@@ -4254,9 +4315,8 @@ body.is-owner-mode .site-header {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .recipe-detail-actions .recipe-close-btn {
-  width: 100%;
   min-height: 44px;
-  padding: 11px 18px;
+  padding: 10px 20px;
 }
 .recipe-close-btn:hover,
 .recipe-close-btn:focus-visible {
@@ -4387,11 +4447,16 @@ body.is-owner-mode .site-header {
   .recipe-form-grid {
     grid-template-columns: 1fr;
   }
+  .recipe-detail-ingredients-grid {
+    grid-template-columns: 1fr;
+  }
+  .recipe-masala-pack-row {
+    flex-wrap: wrap;
+  }
   .recipe-detail-actions {
     flex-direction: column;
     align-items: stretch;
   }
-  .recipe-add-masala-btn,
   .recipe-whatsapp-btn,
   .recipe-close-btn {
     width: 100%;

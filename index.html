@@ -760,7 +760,10 @@
         <div class="recipes-topbar-left">
           <button type="button" class="recipes-back-btn" id="recipes-back-btn">Back</button>
         </div>
-        <h2 class="recipes-topbar-title">पाककृती / Recipes</h2>
+        <div class="recipes-topbar-title-group">
+          <h2 class="recipes-topbar-title">पाककृती / Recipes</h2>
+          <small class="recipes-topbar-subtitle">Sawai Masale • Tulshibaug</small>
+        </div>
         <div class="recipes-topbar-right">
           <button type="button" class="recipes-add-btn" id="recipes-add-btn" hidden>+ Add Recipe</button>
           <button type="button" class="recipes-cart-btn" id="recipes-cart-btn" aria-label="Open cart, 0 packets">
@@ -809,16 +812,26 @@
         <span class="recipe-detail-category-badge" id="recipe-detail-category"></span>
       </div>
       <div class="recipe-detail-content">
-        <div class="recipe-detail-meta">
-          <span class="recipe-meta-time" id="recipe-detail-time" hidden></span>
-          <span class="recipe-meta-masala" id="recipe-detail-masala-badge"></span>
-        </div>
         <h3 class="recipe-detail-title" id="recipe-detail-title"></h3>
         <p class="recipe-detail-subtitle" id="recipe-detail-en-title"></p>
 
+        <div class="recipe-detail-meta" id="recipe-detail-meta" hidden>
+          <span class="recipe-meta-time" id="recipe-detail-time" hidden></span>
+          <span class="recipe-meta-time" id="recipe-detail-servings" hidden></span>
+          <span class="recipe-meta-spice" id="recipe-detail-spice" hidden></span>
+        </div>
+
+        <div class="recipe-masala-pack-row">
+          <div class="recipe-masala-pack-info">
+            <span class="recipe-masala-pack-label">Required Masala Pack</span>
+            <strong class="recipe-masala-pack-name" id="recipe-detail-masala-badge"></strong>
+          </div>
+          <button type="button" class="recipe-add-pack-btn" id="recipe-add-masala-btn">+ Add Pack</button>
+        </div>
+
         <div class="recipe-detail-section">
-          <h4>आवश्यक सामग्री</h4>
-          <ul class="recipe-ingredients-list" id="recipe-detail-ingredients"></ul>
+          <h4>साहित्य / Ingredients</h4>
+          <ul class="recipe-ingredients-list recipe-detail-ingredients-grid" id="recipe-detail-ingredients"></ul>
         </div>
 
         <div class="recipe-detail-section recipe-vatan-section" id="recipe-detail-vatan-section" hidden>
@@ -827,7 +840,7 @@
         </div>
 
         <div class="recipe-detail-section">
-          <h4>बनविण्याची कृती</h4>
+          <h4>कृती / Method</h4>
           <ol class="recipe-steps-list" id="recipe-detail-steps"></ol>
         </div>
 
@@ -836,7 +849,6 @@
         </div>
 
         <div class="recipe-detail-actions">
-          <button type="button" class="recipe-add-masala-btn" id="recipe-add-masala-btn">Add Masala to Cart</button>
           <button type="button" class="recipe-whatsapp-btn" id="recipe-share-whatsapp-btn">Share on WhatsApp</button>
           <button type="button" class="recipe-close-btn" id="recipe-detail-close-btn">Close</button>
         </div>
@@ -871,7 +883,15 @@
           </div>
           <div class="recipe-field">
             <label for="recipe-input-preptime">Prep Time (Optional)</label>
-            <input id="recipe-input-preptime" type="text" maxlength="60" placeholder="e.g. 35 mins">
+            <input id="recipe-input-preptime" type="text" maxlength="60" placeholder="e.g. 35 min">
+          </div>
+          <div class="recipe-field">
+            <label for="recipe-input-servings">Servings (Optional)</label>
+            <input id="recipe-input-servings" type="text" maxlength="40" placeholder="e.g. 4 servings">
+          </div>
+          <div class="recipe-field">
+            <label for="recipe-input-spice">Spice Level (Optional)</label>
+            <input id="recipe-input-spice" type="text" maxlength="40" placeholder="e.g. Medium Spicy">
           </div>
         </div>
 
