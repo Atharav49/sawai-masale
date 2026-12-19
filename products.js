@@ -1,8 +1,7 @@
 window.SAWAI_SHOP_CONFIG = Object.freeze({
   whatsappNumber: "918799914640",
   executives: [
-    { name: "Gauri Ganesh Uphale", role: "Shop Executive", phone: "918329094957" },
-    { name: "Vinod Suresh Khopade", role: "Shop Executive", phone: "918380990923" }
+    { name: "Gauri Ganesh Uphale", role: "Shop Executive", phone: "918329094957" }
   ]
 });
 
