@@ -159,6 +159,7 @@ const recipePackDecBtn = document.querySelector("#recipe-pack-dec-btn");
 const recipePackQty = document.querySelector("#recipe-pack-qty");
 const recipePackIncBtn = document.querySelector("#recipe-pack-inc-btn");
 const recipeShareWhatsappBtn = document.querySelector("#recipe-share-whatsapp-btn");
+const recipeModalClose = document.querySelector("#recipe-modal-close");
 const recipeDetailCloseBtn = document.querySelector("#recipe-detail-close-btn");
 const recipeFormModal = document.querySelector("#recipe-form-modal");
 const recipeFormTitle = document.querySelector("#recipe-form-title");
@@ -6237,6 +6238,9 @@ function initRecipesFeature() {
     });
   }
 
+  if (recipeModalClose) {
+    recipeModalClose.addEventListener("click", closeRecipeDetailModal);
+  }
   if (recipeDetailCloseBtn) {
     recipeDetailCloseBtn.addEventListener("click", closeRecipeDetailModal);
   }
