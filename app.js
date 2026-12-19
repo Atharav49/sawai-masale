@@ -6179,27 +6179,22 @@ function initRecipesFeature() {
       const nextCategory = pill.dataset.recipeCategory || "all";
       if (nextCategory === activeRecipeCategory) return;
 
+      activeRecipeCategory = nextCategory;
+      recipesFilterBar.querySelectorAll("button[data-recipe-category]").forEach((btn) => {
+        const isActive = btn === pill;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+      });
+      moveRecipeFilterIndicator(pill, false);
+
       const useViewTransition =
         typeof document.startViewTransition === "function" &&
         !prefersReducedMotion();
 
-      const applyFilter = () => {
-        activeRecipeCategory = nextCategory;
-        recipesFilterBar.querySelectorAll("button[data-recipe-category]").forEach((btn) => {
-          const isActive = btn === pill;
-          btn.classList.toggle("is-active", isActive);
-          btn.setAttribute("aria-pressed", String(isActive));
-        });
-        renderRecipesGrid({ skipIndicatorMove: !useViewTransition });
-        if (!useViewTransition) {
-          moveRecipeFilterIndicator(pill, false);
-        }
-      };
-
       if (useViewTransition) {
-        document.startViewTransition(applyFilter);
+        document.startViewTransition(() => renderRecipesGrid({ skipIndicatorMove: true }));
       } else {
-        applyFilter();
+        renderRecipesGrid({ skipIndicatorMove: true });
       }
     });
   }

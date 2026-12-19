@@ -3820,6 +3820,16 @@ body.is-owner-mode .site-header {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
+@keyframes recipeCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .recipe-card {
   display: flex;
   flex-direction: column;
@@ -3831,6 +3841,8 @@ body.is-owner-mode .site-header {
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 26px rgba(23, 20, 14, 0.06);
   cursor: pointer;
+  view-transition-class: recipe-card;
+  animation: recipeCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .recipe-card:hover,
@@ -4570,19 +4582,30 @@ body.is-owner-mode .site-header {
   }
 }
 
-::view-transition-group(*) {
-  animation-duration: 0.45s;
-  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+#recipes-filter-bar,
+#filter-indicator,
+.recipes-topbar {
+  view-transition-name: none;
 }
 
-.recipe-filter-indicator {
-  view-transition-name: recipe-filter-indicator;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease-out;
+}
+
+::view-transition-group(.recipe-card) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
-  ::view-transition-group(*) {
+  .recipe-card { animation: none; }
+  ::view-transition-group(.recipe-card),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation-duration: 0s;
   }
 }
