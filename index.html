@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#190c06">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Sawai Masale">
@@ -827,6 +828,14 @@
             <strong class="recipe-masala-pack-name" id="recipe-detail-masala-badge"></strong>
           </div>
           <button type="button" class="recipe-add-pack-btn" id="recipe-add-masala-btn">+ Add Pack</button>
+          <div class="recipe-pack-stepper-wrap" id="recipe-pack-stepper-wrap" hidden>
+            <span class="recipe-pack-added-label">Added</span>
+            <div class="recipe-pack-stepper" role="group" aria-label="Masala packet quantity">
+              <button type="button" class="recipe-pack-step-btn" id="recipe-pack-dec-btn" aria-label="Decrease quantity">-</button>
+              <span class="recipe-pack-qty" id="recipe-pack-qty">1</span>
+              <button type="button" class="recipe-pack-step-btn" id="recipe-pack-inc-btn" aria-label="Increase quantity">+</button>
+            </div>
+          </div>
         </div>
 
         <div class="recipe-detail-section">

@@ -124,6 +124,61 @@ const ownerSizesList = document.querySelector("#owner-sizes-list");
 const ownerAddSizeRowBtn = document.querySelector("#owner-add-size-row-btn");
 const ownerProdAvailable = document.querySelector("#owner-prod-available");
 const ownerProductError = document.querySelector("#owner-product-error");
+const openRecipesBtn = document.querySelector("#open-recipes-btn");
+const recipesOverlay = document.querySelector("#recipes-overlay");
+const recipesBackBtn = document.querySelector("#recipes-back-btn");
+const recipesAddBtn = document.querySelector("#recipes-add-btn");
+const recipesCartBtn = document.querySelector("#recipes-cart-btn");
+const recipesSearchInput = document.querySelector("#recipes-search-input");
+const recipesSearchClear = document.querySelector("#recipes-search-clear");
+const recipesVoiceBtn = document.querySelector("#recipes-voice-btn");
+const recipesFilterBar = document.querySelector("#recipes-filter-bar");
+const recipesFilterIndicator = document.querySelector("#filter-indicator");
+const recipesGrid = document.getElementById("recipes-grid") || document.getElementById("recipe-grid");
+const recipesEmptyMsg = document.querySelector("#recipes-empty-msg");
+const recipeDetailModal = document.querySelector("#recipe-detail-modal");
+const recipeDetailCard = recipeDetailModal ? recipeDetailModal.querySelector(".recipe-detail-card") : null;
+const recipeDetailImg = document.querySelector("#recipe-detail-img");
+const recipeDetailCategory = document.querySelector("#recipe-detail-category");
+const recipeDetailMeta = document.querySelector("#recipe-detail-meta");
+const recipeDetailTime = document.querySelector("#recipe-detail-time");
+const recipeDetailServings = document.querySelector("#recipe-detail-servings");
+const recipeDetailSpice = document.querySelector("#recipe-detail-spice");
+const recipeDetailMasalaBadge = document.querySelector("#recipe-detail-masala-badge");
+const recipeDetailTitle = document.querySelector("#recipe-detail-title");
+const recipeDetailEnTitle = document.querySelector("#recipe-detail-en-title");
+const recipeDetailIngredients = document.querySelector("#recipe-detail-ingredients");
+const recipeDetailVatanSection = document.querySelector("#recipe-detail-vatan-section");
+const recipeDetailVatan = document.querySelector("#recipe-detail-vatan");
+const recipeDetailSteps = document.querySelector("#recipe-detail-steps");
+const recipeDetailNoteBox = document.querySelector("#recipe-detail-note-box");
+const recipeDetailNote = document.querySelector("#recipe-detail-note");
+const recipeAddMasalaBtn = document.querySelector("#recipe-add-masala-btn");
+const recipePackStepperWrap = document.querySelector("#recipe-pack-stepper-wrap");
+const recipePackDecBtn = document.querySelector("#recipe-pack-dec-btn");
+const recipePackQty = document.querySelector("#recipe-pack-qty");
+const recipePackIncBtn = document.querySelector("#recipe-pack-inc-btn");
+const recipeShareWhatsappBtn = document.querySelector("#recipe-share-whatsapp-btn");
+const recipeDetailCloseBtn = document.querySelector("#recipe-detail-close-btn");
+const recipeFormModal = document.querySelector("#recipe-form-modal");
+const recipeFormTitle = document.querySelector("#recipe-form-title");
+const recipeForm = document.querySelector("#recipe-form");
+const recipeInputMarathi = document.querySelector("#recipe-input-marathi");
+const recipeInputEnglish = document.querySelector("#recipe-input-english");
+const recipeInputCategory = document.querySelector("#recipe-input-category");
+const recipeInputPreptime = document.querySelector("#recipe-input-preptime");
+const recipeInputServings = document.querySelector("#recipe-input-servings");
+const recipeInputSpice = document.querySelector("#recipe-input-spice");
+const recipeInputProduct = document.querySelector("#recipe-input-product");
+const recipeInputImage = document.querySelector("#recipe-input-image");
+const recipeInputIngredients = document.querySelector("#recipe-input-ingredients");
+const recipeInputVatan = document.querySelector("#recipe-input-vatan");
+const recipeInputSteps = document.querySelector("#recipe-input-steps");
+const recipeInputNote = document.querySelector("#recipe-input-note");
+const recipeFormError = document.querySelector("#recipe-form-error");
+const recipeFormCancelBtn = document.querySelector("#recipe-form-cancel-btn");
+const recipeFormCloseBtn = document.querySelector("#recipe-form-close-btn");
+const recipeFormSubmitBtn = document.querySelector("#recipe-form-submit-btn");
 const cartStorageKey = "sawai-masale-cart-v1";
 
 const BASE_MENU_SECTIONS = Array.isArray(window.SAWAI_MENU_SECTIONS)
@@ -148,6 +203,16 @@ let currentReportRange = 7;
 let currentReportRows = [];
 let currentShopHours = { ...DEFAULT_SHOP_HOURS };
 let currentShopNote = DEFAULT_SHOP_NOTE;
+let recipesList = [];
+let activeRecipeCategory = "all";
+let recipeSearchQuery = "";
+let activeRecipeDetailId = null;
+let editingRecipeId = null;
+let savedRecipesScrollY = 0;
+let recipesCloseTimer = null;
+let isRecipesOverlayClosing = false;
+let activeRecipeDetailFlip = null;
+let recipeDetailCleanupTimer = null;
 
 const SEARCH_SYNONYMS = {
   "कांदा": "kanda",
@@ -1938,6 +2003,12 @@ function renderCart() {
   }
   if (recipesCartBtnEl) {
     recipesCartBtnEl.setAttribute("aria-label", ariaLabel);
+  }
+  if (typeof syncRecipeDetailPackControl === "function") {
+    syncRecipeDetailPackControl();
+  }
+  if (typeof syncRecipeCardCartButtons === "function") {
+    syncRecipeCardCartButtons();
   }
   if (cartSelectionPill) {
     cartSelectionPill.textContent = `Your selection • ${itemCount} ${itemCount === 1 ? "item" : "items"}`;
@@ -5150,70 +5221,7 @@ function loadInitialRecipes() {
   return normalizeRecipesList(DEFAULT_RECIPES);
 }
 
-let recipesList = loadInitialRecipes();
-let activeRecipeCategory = "all";
-let recipeSearchQuery = "";
-let activeRecipeDetailId = null;
-let editingRecipeId = null;
-let savedRecipesScrollY = 0;
-let recipesCloseTimer = null;
-let isRecipesOverlayClosing = false;
-let activeRecipeDetailFlip = null;
-let recipeDetailCleanupTimer = null;
-
-const openRecipesBtn = document.querySelector("#open-recipes-btn");
-const recipesOverlay = document.querySelector("#recipes-overlay");
-const recipesBackBtn = document.querySelector("#recipes-back-btn");
-const recipesAddBtn = document.querySelector("#recipes-add-btn");
-const recipesCartBtn = document.querySelector("#recipes-cart-btn");
-const recipesSearchInput = document.querySelector("#recipes-search-input");
-const recipesSearchClear = document.querySelector("#recipes-search-clear");
-const recipesVoiceBtn = document.querySelector("#recipes-voice-btn");
-const recipesFilterBar = document.querySelector("#recipes-filter-bar");
-const recipesFilterIndicator = document.querySelector("#filter-indicator");
-const recipesGrid = document.querySelector("#recipes-grid");
-const recipesEmptyMsg = document.querySelector("#recipes-empty-msg");
-
-const recipeDetailModal = document.querySelector("#recipe-detail-modal");
-const recipeDetailCard = recipeDetailModal ? recipeDetailModal.querySelector(".recipe-detail-card") : null;
-const recipeDetailImg = document.querySelector("#recipe-detail-img");
-const recipeDetailCategory = document.querySelector("#recipe-detail-category");
-const recipeDetailMeta = document.querySelector("#recipe-detail-meta");
-const recipeDetailTime = document.querySelector("#recipe-detail-time");
-const recipeDetailServings = document.querySelector("#recipe-detail-servings");
-const recipeDetailSpice = document.querySelector("#recipe-detail-spice");
-const recipeDetailMasalaBadge = document.querySelector("#recipe-detail-masala-badge");
-const recipeDetailTitle = document.querySelector("#recipe-detail-title");
-const recipeDetailEnTitle = document.querySelector("#recipe-detail-en-title");
-const recipeDetailIngredients = document.querySelector("#recipe-detail-ingredients");
-const recipeDetailVatanSection = document.querySelector("#recipe-detail-vatan-section");
-const recipeDetailVatan = document.querySelector("#recipe-detail-vatan");
-const recipeDetailSteps = document.querySelector("#recipe-detail-steps");
-const recipeDetailNoteBox = document.querySelector("#recipe-detail-note-box");
-const recipeDetailNote = document.querySelector("#recipe-detail-note");
-const recipeAddMasalaBtn = document.querySelector("#recipe-add-masala-btn");
-const recipeShareWhatsappBtn = document.querySelector("#recipe-share-whatsapp-btn");
-const recipeDetailCloseBtn = document.querySelector("#recipe-detail-close-btn");
-
-const recipeFormModal = document.querySelector("#recipe-form-modal");
-const recipeFormTitle = document.querySelector("#recipe-form-title");
-const recipeForm = document.querySelector("#recipe-form");
-const recipeInputMarathi = document.querySelector("#recipe-input-marathi");
-const recipeInputEnglish = document.querySelector("#recipe-input-english");
-const recipeInputCategory = document.querySelector("#recipe-input-category");
-const recipeInputPreptime = document.querySelector("#recipe-input-preptime");
-const recipeInputServings = document.querySelector("#recipe-input-servings");
-const recipeInputSpice = document.querySelector("#recipe-input-spice");
-const recipeInputProduct = document.querySelector("#recipe-input-product");
-const recipeInputImage = document.querySelector("#recipe-input-image");
-const recipeInputIngredients = document.querySelector("#recipe-input-ingredients");
-const recipeInputVatan = document.querySelector("#recipe-input-vatan");
-const recipeInputSteps = document.querySelector("#recipe-input-steps");
-const recipeInputNote = document.querySelector("#recipe-input-note");
-const recipeFormError = document.querySelector("#recipe-form-error");
-const recipeFormCancelBtn = document.querySelector("#recipe-form-cancel-btn");
-const recipeFormCloseBtn = document.querySelector("#recipe-form-close-btn");
-const recipeFormSubmitBtn = document.querySelector("#recipe-form-submit-btn");
+recipesList = loadInitialRecipes();
 
 function resolveRecipeLinkedProduct(recipe) {
   if (!recipe) return { baseProduct: null, addVariant: null, badgeLabel: "Sawai Masala" };
@@ -5361,21 +5369,117 @@ function syncRecipeSearchClearButton() {
   recipesSearchClear.hidden = !String(recipeSearchQuery || "").trim();
 }
 
+function getRecipeActiveCartEntry(recipe) {
+  const linked = resolveRecipeLinkedProduct(recipe);
+  const baseId = linked.baseProduct ? linked.baseProduct.baseId : "";
+  if (!baseId) {
+    return { linked, targetVariant: linked.addVariant || null, totalQty: 0 };
+  }
+
+  let matchingCartVariant = null;
+  if (linked.addVariant && getCartQuantity(linked.addVariant.id) > 0) {
+    matchingCartVariant = linked.addVariant;
+  } else {
+    const inCartEntry = cart.find((item) => {
+      if (item.quantity <= 0) return false;
+      const prod = productById.get(item.productId);
+      return prod && prod.baseId === baseId;
+    });
+    matchingCartVariant = inCartEntry ? productById.get(inCartEntry.productId) : null;
+  }
+
+  const totalQty = getBaseProductTotal(baseId);
+  return {
+    linked,
+    targetVariant: matchingCartVariant || linked.addVariant || linked.baseProduct || null,
+    totalQty
+  };
+}
+
+function syncRecipeCardCartButtons() {
+  const grid = document.getElementById("recipes-grid") || document.getElementById("recipe-grid");
+  if (!grid || !Array.isArray(recipesList) || recipesList.length === 0) return;
+  grid.querySelectorAll(".recipe-card").forEach((card) => {
+    const btn = card.querySelector("button[data-recipe-add-masala]");
+    if (!btn) return;
+    const recipe = recipesList.find((item) => item.id === String(card.dataset.recipeId || ""));
+    if (!recipe) return;
+    const { linked, targetVariant, totalQty } = getRecipeActiveCartEntry(recipe);
+    const inCart = totalQty > 0;
+    btn.classList.toggle("is-in-cart", inCart);
+    btn.textContent = inCart ? `Added (${totalQty})` : "+ Add Masala";
+    btn.disabled = !inCart && (!targetVariant || targetVariant.available === false);
+    btn.setAttribute("aria-label", inCart ? `${linked.badgeLabel} (${totalQty} in cart)` : `Add ${linked.badgeLabel} to cart`);
+  });
+}
+
+function syncRecipeDetailPackControl() {
+  const modalEl = document.getElementById("recipe-detail-modal");
+  if (!modalEl || modalEl.hidden || !activeRecipeDetailId || !Array.isArray(recipesList)) return;
+  const recipe = recipesList.find((item) => item.id === String(activeRecipeDetailId));
+  if (!recipe) return;
+  const { linked, targetVariant, totalQty } = getRecipeActiveCartEntry(recipe);
+  const stepperWrap = document.getElementById("recipe-pack-stepper-wrap");
+  const addBtn = document.getElementById("recipe-add-masala-btn");
+  const qtyEl = document.getElementById("recipe-pack-qty");
+  const decBtn = document.getElementById("recipe-pack-dec-btn");
+  const incBtn = document.getElementById("recipe-pack-inc-btn");
+
+  if (totalQty > 0 && stepperWrap && addBtn) {
+    addBtn.hidden = true;
+    stepperWrap.hidden = false;
+    if (qtyEl) {
+      qtyEl.textContent = String(totalQty);
+    }
+    if (decBtn) {
+      decBtn.disabled = !targetVariant;
+    }
+    if (incBtn) {
+      incBtn.disabled = !targetVariant || targetVariant.available === false;
+    }
+  } else {
+    if (stepperWrap) {
+      stepperWrap.hidden = true;
+    }
+    if (addBtn) {
+      addBtn.hidden = false;
+      addBtn.textContent = "+ Add Pack";
+      addBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
+      addBtn.disabled = !targetVariant || targetVariant.available === false;
+    }
+  }
+}
+
 function addToCart(productId, quantity = 1) {
   const safeQty = Number.isInteger(quantity) && quantity > 0 ? quantity : 1;
   setCartQuantity(productId, getCartQuantity(productId) + safeQty);
 }
 
-function addRecipeMasalaToCart(recipe) {
+function changeRecipeMasalaQuantity(recipe, delta) {
   if (!recipe) return;
-  const linked = resolveRecipeLinkedProduct(recipe);
-  if (!linked.addVariant) {
+  const { targetVariant } = getRecipeActiveCartEntry(recipe);
+  if (!targetVariant) {
     showStoreToast("Linked product was not found in the catalog.");
     return;
   }
-  addToCart(linked.addVariant.id, 1);
-  if (linked.addVariant.available !== false) {
-    showStoreToast(`${linked.addVariant.name} (${linked.addVariant.unit}) added to cart`, { checkIcon: true });
+  const currentVariantQty = getCartQuantity(targetVariant.id);
+  const nextQty = Math.max(0, currentVariantQty + delta);
+  setCartQuantity(targetVariant.id, nextQty);
+  if (delta > 0 && currentVariantQty === 0 && targetVariant.available !== false) {
+    showStoreToast(`${targetVariant.name} (${targetVariant.unit}) added to cart`, { checkIcon: true });
+  }
+}
+
+function addRecipeMasalaToCart(recipe) {
+  if (!recipe) return;
+  const { linked, targetVariant } = getRecipeActiveCartEntry(recipe);
+  if (!targetVariant) {
+    showStoreToast("Linked product was not found in the catalog.");
+    return;
+  }
+  addToCart(targetVariant.id, 1);
+  if (targetVariant.available !== false) {
+    showStoreToast(`${targetVariant.name} (${targetVariant.unit}) added to cart`, { checkIcon: true });
   }
 }
 
@@ -5461,12 +5565,18 @@ function renderRecipesGrid() {
       body.append(makeElement("p", "recipe-card-en", recipe.titleEn));
     }
 
+    const { targetVariant, totalQty } = getRecipeActiveCartEntry(recipe);
+    const inCart = totalQty > 0;
     const cardFooter = makeElement("div", "recipe-card-footer");
-    const quickAddBtn = makeElement("button", "recipe-card-add-btn", "+ Add Masala");
+    const quickAddBtn = makeElement(
+      "button",
+      `recipe-card-add-btn${inCart ? " is-in-cart" : ""}`,
+      inCart ? `Added (${totalQty})` : "+ Add Masala"
+    );
     quickAddBtn.type = "button";
     quickAddBtn.dataset.recipeAddMasala = recipe.id;
-    quickAddBtn.disabled = !linked.addVariant;
-    quickAddBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
+    quickAddBtn.disabled = !inCart && (!targetVariant || targetVariant.available === false);
+    quickAddBtn.setAttribute("aria-label", inCart ? `${linked.badgeLabel} (${totalQty} in cart)` : `Add ${linked.badgeLabel} to cart`);
     cardFooter.append(quickAddBtn);
     body.append(cardFooter);
 
@@ -5737,12 +5847,6 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
     }
   }
 
-  if (recipeAddMasalaBtn) {
-    recipeAddMasalaBtn.textContent = "+ Add Pack";
-    recipeAddMasalaBtn.setAttribute("aria-label", `Add ${linked.badgeLabel} to cart`);
-    recipeAddMasalaBtn.disabled = !linked.addVariant;
-  }
-
   recipeDetailModal.classList.remove("is-open");
   if (recipeDetailCard) {
     recipeDetailCard.style.transition = "none";
@@ -5750,6 +5854,7 @@ function openRecipeDetailModal(recipeId, sourceCardEl = null) {
     recipeDetailCard.style.opacity = "";
   }
   recipeDetailModal.hidden = false;
+  syncRecipeDetailPackControl();
   if (recipeDetailCard) {
     recipeDetailCard.scrollTop = 0;
   }
@@ -6147,6 +6252,18 @@ function initRecipesFeature() {
     recipeAddMasalaBtn.addEventListener("click", () => {
       const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
       addRecipeMasalaToCart(recipe);
+    });
+  }
+  if (recipePackDecBtn) {
+    recipePackDecBtn.addEventListener("click", () => {
+      const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
+      changeRecipeMasalaQuantity(recipe, -1);
+    });
+  }
+  if (recipePackIncBtn) {
+    recipePackIncBtn.addEventListener("click", () => {
+      const recipe = recipesList.find((item) => item.id === activeRecipeDetailId);
+      changeRecipeMasalaQuantity(recipe, 1);
     });
   }
 
