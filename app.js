@@ -5304,7 +5304,7 @@ function recipeMatchesSearch(recipe, linked, query) {
   return tokens.every((token) => searchable.includes(token));
 }
 
-function renderRecipesFilterCounts() {
+function renderRecipesFilterCounts(skipIndicatorMove = false) {
   if (!recipesFilterBar) return;
   const counts = {
     all: recipesList.length,
@@ -5324,7 +5324,9 @@ function renderRecipesFilterCounts() {
     const count = Object.prototype.hasOwnProperty.call(counts, key) ? counts[key] : 0;
     btn.textContent = `${baseLabel} (${count})`;
   });
-  moveRecipeFilterIndicator(getActiveRecipeFilterPill(), true);
+  if (!skipIndicatorMove) {
+    moveRecipeFilterIndicator(getActiveRecipeFilterPill(), true);
+  }
 }
 
 function getActiveRecipeFilterPill() {
@@ -5513,12 +5515,13 @@ function createDietBadgeElement(category, extraClass = "") {
   return badge;
 }
 
-function renderRecipesGrid() {
+function renderRecipesGrid(options = {}) {
+  const { skipIndicatorMove = false } = options;
   if (!recipesGrid) return;
   if (recipesAddBtn) {
     recipesAddBtn.hidden = !isOwnerMode;
   }
-  renderRecipesFilterCounts();
+  renderRecipesFilterCounts(skipIndicatorMove);
 
   const filtered = recipesList.filter((recipe) => {
     if (activeRecipeCategory !== "all" && recipe.category !== activeRecipeCategory) {
@@ -5533,9 +5536,17 @@ function renderRecipesGrid() {
     recipesEmptyMsg.hidden = filtered.length > 0;
   }
 
-  filtered.forEach((recipe) => {
+  const usedTransitionNames = new Set();
+  filtered.forEach((recipe, index) => {
     const linked = resolveRecipeLinkedProduct(recipe);
     const card = makeElement("article", "recipe-card");
+    const safeId = String(recipe.id || index + 1).replace(/[^a-zA-Z0-9_-]/g, "-") || `item-${index + 1}`;
+    let transitionName = `recipe-${safeId}`;
+    if (usedTransitionNames.has(transitionName)) {
+      transitionName = `recipe-${safeId}-${index + 1}`;
+    }
+    usedTransitionNames.add(transitionName);
+    card.style.viewTransitionName = transitionName;
     card.tabIndex = 0;
     card.dataset.recipeId = recipe.id;
     card.setAttribute("role", "button");
@@ -6165,14 +6176,31 @@ function initRecipesFeature() {
     recipesFilterBar.addEventListener("click", (event) => {
       const pill = event.target.closest("button[data-recipe-category]");
       if (!pill) return;
-      activeRecipeCategory = pill.dataset.recipeCategory || "all";
-      recipesFilterBar.querySelectorAll("button[data-recipe-category]").forEach((btn) => {
-        const isActive = btn === pill;
-        btn.classList.toggle("is-active", isActive);
-        btn.setAttribute("aria-pressed", String(isActive));
-      });
-      moveRecipeFilterIndicator(pill, false);
-      renderRecipesGrid();
+      const nextCategory = pill.dataset.recipeCategory || "all";
+      if (nextCategory === activeRecipeCategory) return;
+
+      const useViewTransition =
+        typeof document.startViewTransition === "function" &&
+        !prefersReducedMotion();
+
+      const applyFilter = () => {
+        activeRecipeCategory = nextCategory;
+        recipesFilterBar.querySelectorAll("button[data-recipe-category]").forEach((btn) => {
+          const isActive = btn === pill;
+          btn.classList.toggle("is-active", isActive);
+          btn.setAttribute("aria-pressed", String(isActive));
+        });
+        renderRecipesGrid({ skipIndicatorMove: !useViewTransition });
+        if (!useViewTransition) {
+          moveRecipeFilterIndicator(pill, false);
+        }
+      };
+
+      if (useViewTransition) {
+        document.startViewTransition(applyFilter);
+      } else {
+        applyFilter();
+      }
     });
   }
 

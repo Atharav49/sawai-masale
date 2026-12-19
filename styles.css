@@ -4570,7 +4570,19 @@ body.is-owner-mode .site-header {
   }
 }
 
+::view-transition-group(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.recipe-filter-indicator {
+  view-transition-name: recipe-filter-indicator;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+  }
 }
