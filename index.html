@@ -31,6 +31,7 @@
       <button type="button" id="owner-edit-hours-btn" class="owner-toolbar-btn">🕒 Edit Shop Time</button>
       <button type="button" id="owner-edit-note-btn" class="owner-toolbar-btn">~Edit Note~</button>
       <button type="button" id="owner-report-btn" class="owner-toolbar-btn">📊 Store Report</button>
+      <button type="button" id="owner-crm-btn" class="owner-toolbar-btn">Order CRM</button>
       <button type="button" id="install-app-btn" class="owner-toolbar-btn" hidden>📲 Install App</button>
       <button type="button" id="owner-seed-catalog-btn" class="owner-toolbar-btn">🔄 Sync Catalog to Firestore</button>
       <button type="button" id="owner-logout-btn" class="owner-toolbar-btn owner-toolbar-btn--danger">Logout</button>
@@ -957,6 +958,83 @@
           <button type="submit" class="recipe-save-btn" id="recipe-form-submit-btn">Save Recipe</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <section class="crm-overlay" id="crm-overlay" role="region" aria-label="Order Tracker CRM" hidden>
+    <header class="crm-topbar">
+      <div class="crm-topbar-inner">
+        <div class="crm-topbar-left">
+          <button type="button" class="crm-back-btn" id="crm-back-btn">Back</button>
+        </div>
+        <div class="crm-topbar-title-group">
+          <h2 class="crm-topbar-title">Order Tracker CRM</h2>
+          <small class="crm-topbar-subtitle">Sawai Masale • Tulshibaug</small>
+        </div>
+        <div class="crm-topbar-right" aria-hidden="true"></div>
+      </div>
+    </header>
+
+    <div class="crm-body">
+      <div class="crm-tools">
+        <div class="crm-search">
+          <svg class="crm-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="crm-search-input" type="search" aria-label="Search orders by customer name, phone, or Order ID" placeholder="Search customer name, phone, or Order ID..." autocomplete="off">
+          <button type="button" class="crm-search-clear" id="crm-search-clear" aria-label="Clear order search" hidden>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="crm-filter-bar" id="crm-filter-bar" role="group" aria-label="Filter orders by pipeline stage">
+          <span class="crm-filter-indicator" id="crm-filter-indicator" aria-hidden="true"></span>
+          <button type="button" class="crm-filter-pill is-active" data-crm-filter="all" aria-pressed="true">All (0)</button>
+          <button type="button" class="crm-filter-pill" data-crm-filter="to-confirm" aria-pressed="false">To Confirm (0)</button>
+          <button type="button" class="crm-filter-pill" data-crm-filter="packing" aria-pressed="false">Packing (0)</button>
+          <button type="button" class="crm-filter-pill" data-crm-filter="dispatch" aria-pressed="false">Dispatch (0)</button>
+          <button type="button" class="crm-filter-pill" data-crm-filter="completed" aria-pressed="false">Completed (0)</button>
+        </div>
+      </div>
+
+      <div class="crm-orders-list" id="crm-orders-list"></div>
+      <p class="crm-empty-msg" id="crm-empty-msg" hidden>No orders yet.</p>
+    </div>
+  </section>
+
+  <div class="crm-modal-backdrop" id="crm-checklist-modal" role="dialog" aria-modal="true" aria-labelledby="crm-checklist-title" hidden>
+    <div class="crm-modal-card crm-checklist-card">
+      <div class="crm-checklist-header">
+        <div class="crm-checklist-head-main">
+          <div class="crm-checklist-top-badges">
+            <span class="crm-order-id-pill" id="crm-checklist-order-id">#SM-0000</span>
+            <span class="crm-checklist-total-pill" id="crm-checklist-total">₹0</span>
+          </div>
+          <h3 class="crm-checklist-title" id="crm-checklist-title">Customer Order</h3>
+          <p class="crm-checklist-phone" id="crm-checklist-phone"></p>
+          <p class="crm-checklist-address" id="crm-checklist-address" hidden></p>
+        </div>
+        <button type="button" class="crm-checklist-close" id="crm-checklist-close-btn" aria-label="Close packing checklist">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="crm-checklist-progress-wrap">
+        <div class="crm-checklist-progress-top">
+          <span class="crm-checklist-progress-label">Packing Checklist</span>
+          <strong class="crm-checklist-progress-count" id="crm-checklist-progress-count">0 / 0 packed</strong>
+        </div>
+        <div class="crm-checklist-progress-track" aria-hidden="true">
+          <div class="crm-checklist-progress-fill" id="crm-checklist-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="crm-checklist-items" id="crm-checklist-items"></div>
+      <p class="crm-checklist-legacy-note" id="crm-checklist-legacy-note" hidden>Full item list was not saved for this older order. Please check the original WhatsApp order message.</p>
+      <p class="crm-checklist-empty" id="crm-checklist-empty" hidden>No item details recorded for this order.</p>
+
+      <div class="crm-checklist-footer">
+        <button type="button" class="crm-cancel-btn" id="crm-checklist-footer-close">Close</button>
+        <button type="button" class="crm-checklist-pack-btn" id="crm-checklist-mark-packed-btn">Mark Order Packed</button>
+      </div>
     </div>
   </div>
 </body>

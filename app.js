@@ -20,6 +20,9 @@ const EXECUTIVE_PHONES_CACHE_KEY = "sawai_executive_phones_v1";
 const RECIPES_CACHE_KEY = "sawai_recipes_v3";
 const RECIPE_LANG_STORAGE_KEY = "sawai_recipe_lang_v1";
 const RECIPE_TRANSLATION_CACHE_KEY = "sawai_recipe_translations_v1";
+const CRM_ORDERS_CACHE_KEY = "sawai_crm_orders";
+const CRM_DELETED_IDS_CACHE_KEY = "sawai_crm_deleted_ids_v1";
+const ORDER_WHATSAPP_NUMBER = "918329094957";
 const VALID_RECIPE_LANGS = new Set(["mr", "hi", "en"]);
 const RECIPE_SECTION_HEADINGS = Object.freeze({
   mr: Object.freeze({
@@ -115,6 +118,7 @@ const ownerNoteTextarea = document.querySelector("#owner-note-textarea");
 const ownerNoteClearBtn = document.querySelector("#owner-note-clear-btn");
 const ownerNoteError = document.querySelector("#owner-note-error");
 const ownerReportBtn = document.querySelector("#owner-report-btn");
+const ownerCrmBtn = document.querySelector("#owner-crm-btn");
 const ownerReportModal = document.querySelector("#owner-report-modal");
 const reportTabButtons = document.querySelectorAll(".report-tab-btn");
 const downloadReportCsvBtn = document.querySelector("#download-report-csv-btn");
@@ -220,6 +224,28 @@ const recipeFormError = document.querySelector("#recipe-form-error");
 const recipeFormCancelBtn = document.querySelector("#recipe-form-cancel-btn");
 const recipeFormCloseBtn = document.querySelector("#recipe-form-close-btn");
 const recipeFormSubmitBtn = document.querySelector("#recipe-form-submit-btn");
+const crmOverlay = document.querySelector("#crm-overlay");
+const crmBackBtn = document.querySelector("#crm-back-btn");
+const crmSearchInput = document.querySelector("#crm-search-input");
+const crmSearchClear = document.querySelector("#crm-search-clear");
+const crmFilterBar = document.querySelector("#crm-filter-bar");
+const crmFilterIndicator = document.querySelector("#crm-filter-indicator");
+const crmOrdersListContainer = document.querySelector("#crm-orders-list");
+const crmEmptyMsg = document.querySelector("#crm-empty-msg");
+const crmChecklistModal = document.querySelector("#crm-checklist-modal");
+const crmChecklistOrderId = document.querySelector("#crm-checklist-order-id");
+const crmChecklistTotal = document.querySelector("#crm-checklist-total");
+const crmChecklistTitle = document.querySelector("#crm-checklist-title");
+const crmChecklistPhone = document.querySelector("#crm-checklist-phone");
+const crmChecklistAddress = document.querySelector("#crm-checklist-address");
+const crmChecklistCloseBtn = document.querySelector("#crm-checklist-close-btn");
+const crmChecklistProgressCount = document.querySelector("#crm-checklist-progress-count");
+const crmChecklistProgressFill = document.querySelector("#crm-checklist-progress-fill");
+const crmChecklistItemsContainer = document.querySelector("#crm-checklist-items");
+const crmChecklistLegacyNote = document.querySelector("#crm-checklist-legacy-note");
+const crmChecklistEmpty = document.querySelector("#crm-checklist-empty");
+const crmChecklistFooterClose = document.querySelector("#crm-checklist-footer-close");
+const crmChecklistMarkPackedBtn = document.querySelector("#crm-checklist-mark-packed-btn");
 const cartStorageKey = "sawai-masale-cart-v1";
 
 const BASE_MENU_SECTIONS = Array.isArray(window.SAWAI_MENU_SECTIONS)
@@ -248,6 +274,15 @@ let recipesList = [];
 let activeRecipeCategory = "all";
 let recipeSearchQuery = "";
 let activeRecipeDetailId = null;
+let crmOrdersList = [];
+let crmDeletedOrderIds = new Set();
+let activeCrmFilter = "all";
+let crmSearchQuery = "";
+let savedCrmScrollY = 0;
+let isCrmSyncingLogs = false;
+let editingCrmPhoneOrderId = null;
+let shouldFocusCrmPhoneInput = false;
+let activeCrmChecklistOrderId = null;
 let editingRecipeId = null;
 let savedRecipesScrollY = 0;
 let recipesCloseTimer = null;
@@ -2286,6 +2321,8 @@ function renderReview(details) {
   const validItems = getValidCartItems();
   let estimatedTotal = 0;
   const shortParts = [];
+  const crmItemParts = [];
+  const crmItemsArray = [];
   validItems.forEach((item, index) => {
     const product = productById.get(item.productId);
     const unitPrice = getProductUnitPrice(product);
@@ -2294,6 +2331,13 @@ function renderReview(details) {
     if (index < 3) {
       shortParts.push(`${product.name} (${product.unit}) ×${item.quantity}`);
     }
+    crmItemParts.push(`${item.quantity}x ${product.name} (${product.unit})`);
+    crmItemsArray.push({
+      name: product.name,
+      size: product.unit || "",
+      unit: product.unit || "",
+      qty: Number(item.quantity) || 1
+    });
 
     const row = makeElement("div", "review-item");
     const leftGroup = makeElement("div", "review-item-left");
@@ -2321,26 +2365,37 @@ function renderReview(details) {
 
   const totalPackets = validItems.reduce((total, item) => total + item.quantity, 0);
   const shortItemSummary = shortParts.join(", ") + (validItems.length > 3 ? ` +${validItems.length - 3} more` : "");
+  const crmItemsSummary = crmItemParts.join(", ") + (details.notes ? ` | Note: ${details.notes}` : "");
+  const normalizedCheckoutPhone = typeof extractTenDigitIndianPhone === "function"
+    ? (extractTenDigitIndianPhone(details.mobile) || extractIndianMobileFromText(details.mobile, details.address, details.notes))
+    : String(details.mobile || "").replace(/\D/g, "").slice(-10);
   lastReviewedOrder = {
+    crmOrderId: typeof generateCrmOrderId === "function" ? generateCrmOrderId() : `SM-${String(Date.now()).slice(-4)}`,
     customerName: details.name,
+    phone: normalizedCheckoutPhone || details.mobile || "",
+    customerPhone: normalizedCheckoutPhone || details.mobile || "",
+    deliveryAddress: details.address || "",
+    deliveryNotes: details.notes || "",
     totalPackets,
     orderTotal: estimatedTotal,
     shortItemSummary,
+    crmItemsSummary,
+    items: crmItemsArray,
     logged: false
   };
   const packetTotalText = `${totalPackets} ${totalPackets === 1 ? "packet" : "packets"}`;
   document.querySelector("#review-total").textContent = estimatedTotal > 0
     ? `${packetTotalText} · ₹${estimatedTotal}`
     : packetTotalText;
-  const shopNumber = window.SAWAI_SHOP_CONFIG.whatsappNumber;
-  if (!/^\d{10,15}$/.test(shopNumber)) {
+  const orderWhatsAppNumber = ORDER_WHATSAPP_NUMBER;
+  if (!/^\d{10,15}$/.test(orderWhatsAppNumber)) {
     whatsappOrderLink.hidden = true;
-    showMenuStatus("The WhatsApp number is invalid. Check the international number in products.js.");
+    showMenuStatus("The WhatsApp number is invalid. Check the international order recipient number.");
     return;
   }
 
   const message = buildWhatsAppMessage(details);
-  whatsappOrderLink.href = `https://wa.me/${shopNumber}?text=${encodeURIComponent(message)}`;
+  whatsappOrderLink.href = `https://wa.me/${orderWhatsAppNumber}?text=${encodeURIComponent(message)}`;
   whatsappOrderLink.hidden = false;
   whatsappReadyMessage.hidden = true;
 }
@@ -2591,6 +2646,16 @@ document.addEventListener("keydown", (event) => {
   const formModalEl = document.querySelector("#recipe-form-modal");
   if (formModalEl && !formModalEl.hidden && typeof closeRecipeFormModal === "function") {
     closeRecipeFormModal();
+    return;
+  }
+  const crmChecklistEl = document.querySelector("#crm-checklist-modal");
+  if (crmChecklistEl && !crmChecklistEl.hidden && typeof closeCrmChecklistModal === "function") {
+    closeCrmChecklistModal();
+    return;
+  }
+  const crmOverlayEl = document.querySelector("#crm-overlay");
+  if (crmOverlayEl && !crmOverlayEl.hidden && typeof closeCrmOverlay === "function") {
+    closeCrmOverlay();
     return;
   }
   const detailModalEl = document.querySelector("#recipe-detail-modal");
@@ -3259,6 +3324,7 @@ customerForm.addEventListener("submit", (event) => {
   const details = {
     name: nameInput.value.trim(),
     mobile: normalizedMobile,
+    rawMobile: mobileInput.value.trim(),
     address: addressInput.value.trim(),
     notes: customerForm.elements.namedItem("notes").value.trim()
   };
@@ -4223,9 +4289,27 @@ function trackDailyVisit() {
 }
 
 function logWhatsAppOrder(order) {
-  if (!firestoreDb || typeof firebase === "undefined" || !order) return;
+  if (!order) return;
+  const savedPhone = typeof resolveCrmOrderPhone === "function"
+    ? resolveCrmOrderPhone({
+      phone: order.phone,
+      customerPhone: order.customerPhone,
+      address: order.deliveryAddress,
+      notes: order.deliveryNotes,
+      itemsSummary: order.crmItemsSummary || order.shortItemSummary
+    })
+    : String(order.phone || order.customerPhone || "").replace(/\D/g, "").slice(-10);
+  const enrichedOrder = {
+    ...order,
+    phone: savedPhone || order.phone || order.customerPhone || "",
+    customerPhone: savedPhone || order.customerPhone || order.phone || ""
+  };
+  if (typeof addStorefrontOrderToCrm === "function") {
+    addStorefrontOrderToCrm(enrichedOrder);
+  }
+  if (!firestoreDb || typeof firebase === "undefined") return;
   const todayKey = getISTDateKey(0);
-  const orderAmount = Number(order.orderTotal) || 0;
+  const orderAmount = Number(enrichedOrder.orderTotal) || 0;
 
   firestoreDb.collection("analytics_daily").doc(todayKey).set(
     {
@@ -4241,10 +4325,17 @@ function logWhatsAppOrder(order) {
   firestoreDb.collection("orders_log").add({
     date: todayKey,
     createdAt: Date.now(),
-    customerName: order.customerName || "Customer",
-    itemCount: Number(order.totalPackets) || 0,
+    crmOrderId: enrichedOrder.crmOrderId || "",
+    customerName: enrichedOrder.customerName || "Customer",
+    phone: enrichedOrder.phone || "",
+    customerPhone: enrichedOrder.customerPhone || "",
+    address: enrichedOrder.deliveryAddress || "",
+    notes: enrichedOrder.deliveryNotes || "",
+    itemCount: Number(enrichedOrder.totalPackets) || 0,
     totalAmount: orderAmount,
-    summary: order.shortItemSummary || ""
+    items: Array.isArray(enrichedOrder.items) ? enrichedOrder.items : [],
+    fullItemsText: enrichedOrder.crmItemsSummary || "",
+    summary: enrichedOrder.crmItemsSummary || enrichedOrder.shortItemSummary || ""
   }).catch((error) => {
     console.warn("Order log write skipped.", error);
   });
@@ -5022,6 +5113,19 @@ function initFirebaseStorefront() {
           renderRecipesGrid();
         }
       }
+
+      if (isOwnerMode) {
+        if (Array.isArray(data.crmDeletedOrderIds)) {
+          data.crmDeletedOrderIds.forEach((delId) => {
+            const cleanDel = String(delId || "").trim();
+            if (cleanDel) crmDeletedOrderIds.add(cleanDel);
+          });
+          saveCrmDeletedOrderIds();
+        }
+        if (Array.isArray(data.crmOrders) && typeof mergeCloudCrmOrders === "function") {
+          mergeCloudCrmOrders(data.crmOrders);
+        }
+      }
     },
     (error) => {
       console.warn("Firestore shop timing listener fell back to local hours.", error);
@@ -5039,9 +5143,16 @@ function initFirebaseStorefront() {
       if (recipeFormModal && !recipeFormModal.hidden) {
         closeRecipeFormModal();
       }
+      if (typeof closeCrmChecklistModal === "function" && crmChecklistModal && !crmChecklistModal.hidden) {
+        closeCrmChecklistModal();
+      }
+      if (typeof closeCrmOverlay === "function" && crmOverlay && !crmOverlay.hidden) {
+        closeCrmOverlay();
+      }
     }
     document.body.classList.toggle("is-owner-mode", isOwnerMode);
     if (ownerToolbar) ownerToolbar.hidden = !isOwnerMode;
+    if (ownerCrmBtn) ownerCrmBtn.hidden = !isOwnerMode;
     if (contactEditHoursBtn) contactEditHoursBtn.hidden = !isOwnerMode;
     if (ownerEditNoteInlineBtn) ownerEditNoteInlineBtn.hidden = !isOwnerMode;
     if (recipesAddBtn) recipesAddBtn.hidden = !isOwnerMode;
@@ -5051,6 +5162,9 @@ function initFirebaseStorefront() {
     updateInstallButtonVisibility();
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();
+    }
+    if (isOwnerMode && typeof syncOrdersLogIntoCrm === "function") {
+      void syncOrdersLogIntoCrm();
     }
     if (isOwnerMode) {
       try {
@@ -6988,3 +7102,1409 @@ function initRecipesFeature() {
 }
 
 initRecipesFeature();
+
+function extractTenDigitIndianPhone(rawValue) {
+  const cleaned = String(rawValue || "").trim();
+  if (!cleaned) return "";
+  let stripped = cleaned.replace(/[\s\-()]+/g, "").replace(/^\+/, "");
+  if (stripped.length === 11 && stripped.startsWith("0")) {
+    stripped = stripped.slice(1);
+  } else if (stripped.length === 12 && stripped.startsWith("91")) {
+    stripped = stripped.slice(2);
+  }
+  if (/^[6-9]\d{9}$/.test(stripped)) {
+    return stripped;
+  }
+  const digits = cleaned.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("0") && /^[6-9]\d{9}$/.test(digits.slice(1))) {
+    return digits.slice(1);
+  }
+  if (digits.length === 12 && digits.startsWith("91") && /^[6-9]\d{9}$/.test(digits.slice(2))) {
+    return digits.slice(2);
+  }
+  if (/^[6-9]\d{9}$/.test(digits)) {
+    return digits;
+  }
+  return "";
+}
+
+function extractIndianMobileFromText(...candidates) {
+  for (const candidate of candidates) {
+    const text = String(candidate || "").trim();
+    if (!text) continue;
+    const match = text.match(/(\+?91[\s-]?)?([6-9]\d{9})/);
+    if (match && match[2]) {
+      return match[2];
+    }
+  }
+  return "";
+}
+
+function normalizeCrmWhatsAppPhone(rawValue) {
+  const tenDigit = extractTenDigitIndianPhone(rawValue);
+  if (tenDigit) return `91${tenDigit}`;
+  const cleaned = String(rawValue || "").trim();
+  if (!cleaned) return "";
+  const digits = cleaned.replace(/[\s\-()]+/g, "").replace(/^\+/, "").replace(/^0+/, "").replace(/\D/g, "");
+  if (digits.length >= 10 && digits.length <= 15) {
+    return digits;
+  }
+  return "";
+}
+
+function resolveCrmOrderPhone(order) {
+  if (!order || typeof order !== "object") return "";
+  const directCandidates = [
+    order.phone,
+    order.customerPhone,
+    order.mobile,
+    order.contact,
+    order.mobileNumber
+  ];
+  for (const candidate of directCandidates) {
+    const cleanTen = extractTenDigitIndianPhone(candidate);
+    if (cleanTen) return cleanTen;
+    const waIntl = normalizeCrmWhatsAppPhone(candidate);
+    if (waIntl) return waIntl;
+  }
+  return extractIndianMobileFromText(
+    order.address,
+    order.notes,
+    order.rawMessage,
+    order.itemsSummary,
+    order.summary
+  );
+}
+
+function formatCrmWhatsAppUrlPhone(rawPhone) {
+  const tenDigit = extractTenDigitIndianPhone(rawPhone);
+  if (tenDigit) return `91${tenDigit}`;
+  return normalizeCrmWhatsAppPhone(rawPhone);
+}
+
+function generateCrmOrderId() {
+  const existingIds = new Set(crmOrdersList.map((order) => String(order.id || "")));
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const suffix = String(Math.floor(1000 + Math.random() * 9000));
+    const candidate = `SM-${suffix}`;
+    if (!existingIds.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `SM-${String(Date.now()).slice(-6)}`;
+}
+
+function parseCrmItemCount(itemsText, explicitCount = 0) {
+  const numericExplicit = Number(explicitCount);
+  if (Number.isFinite(numericExplicit) && numericExplicit > 0) {
+    return Math.round(numericExplicit);
+  }
+  const clean = String(itemsText || "").trim();
+  if (!clean) return 0;
+  let qtySum = 0;
+  const matches = clean.matchAll(/(?:^|[,\n|;]\s*)(\d+)\s*[x×]\s+/gi);
+  for (const match of matches) {
+    qtySum += Number(match[1]) || 0;
+  }
+  if (qtySum > 0) return qtySum;
+  return clean.split(/[,\n]+/).map((part) => part.trim()).filter(Boolean).length;
+}
+
+function normalizeCrmStageTimestamp(val) {
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+function normalizeCrmOrder(raw, fallbackIndex = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const customerName = String(raw.customerName || raw.name || "").trim();
+  if (!customerName) return null;
+
+  const rawId = String(raw.id || raw.crmOrderId || "").trim();
+  const id = rawId || `SM-${String(1000 + fallbackIndex)}`;
+  const rawStages = raw.stages && typeof raw.stages === "object" ? raw.stages : {};
+  const confirmed = Boolean(rawStages.confirmed);
+  const packed = confirmed && Boolean(rawStages.packed);
+  const dispatched = packed && Boolean(rawStages.dispatched);
+  const createdAt = Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now();
+  const fullItemsText = String(raw.fullItemsText || raw.rawItems || "").trim();
+  const itemsSummary = String(raw.itemsSummary || raw.summary || raw.items || "").trim();
+  const address = String(raw.address || "").trim();
+  const notes = String(raw.note || raw.notes || raw.additionalNote || "").trim();
+  const rawMessage = String(raw.rawMessage || "").trim();
+  const resolvedPhone = resolveCrmOrderPhone({
+    phone: raw.phone,
+    customerPhone: raw.customerPhone,
+    mobile: raw.mobile,
+    contact: raw.contact,
+    mobileNumber: raw.mobileNumber,
+    address,
+    notes,
+    rawMessage,
+    itemsSummary: fullItemsText || itemsSummary
+  });
+
+  const sourceItemArrays = [raw.items, raw.cartItems, raw.products, raw.lineItems];
+  const primaryItemsArray = sourceItemArrays.find((arr) => Array.isArray(arr) && arr.length > 0) || [];
+  const normalizedItems = primaryItemsArray
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const name = String(entry.name || entry.title || "").trim();
+      if (!name) return null;
+      const size = String(entry.size || entry.unit || entry.packSize || "").trim();
+      const qty = Math.max(1, Math.round(Number(entry.qty || entry.quantity) || 1));
+      return { name, size, unit: size, qty };
+    })
+    .filter(Boolean);
+  const packedItemChecks = Array.isArray(raw.packedItemChecks)
+    ? [...new Set(raw.packedItemChecks.map((val) => String(val)).filter((val) => val !== ""))]
+    : [];
+
+  return {
+    id,
+    sourceLogId: String(raw.sourceLogId || "").trim(),
+    source: raw.source === "storefront" ? "storefront" : "manual",
+    customerName,
+    phone: resolvedPhone,
+    items: normalizedItems,
+    fullItemsText,
+    itemsSummary,
+    itemCount: parseCrmItemCount(fullItemsText || itemsSummary, raw.itemCount),
+    totalAmount: Math.max(0, Math.round(Number(raw.totalAmount) || 0)),
+    address,
+    notes,
+    rawMessage,
+    packedItemChecks,
+    createdAt,
+    stages: {
+      confirmed,
+      confirmedAt: confirmed ? (normalizeCrmStageTimestamp(rawStages.confirmedAt) || createdAt) : null,
+      packed,
+      packedAt: packed ? (normalizeCrmStageTimestamp(rawStages.packedAt) || createdAt) : null,
+      dispatched,
+      dispatchedAt: dispatched ? (normalizeCrmStageTimestamp(rawStages.dispatchedAt) || createdAt) : null
+    }
+  };
+}
+
+function loadCrmDeletedOrderIds() {
+  try {
+    const raw = localStorage.getItem(CRM_DELETED_IDS_CACHE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.map((id) => String(id || "").trim()).filter(Boolean) : []);
+  } catch (error) {
+    return new Set();
+  }
+}
+
+function saveCrmDeletedOrderIds() {
+  try {
+    localStorage.setItem(CRM_DELETED_IDS_CACHE_KEY, JSON.stringify([...crmDeletedOrderIds]));
+  } catch (error) {
+    // Ignore storage write errors
+  }
+}
+
+function loadInitialCrmOrders() {
+  try {
+    const raw = localStorage.getItem(CRM_ORDERS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const list = [];
+    parsed.forEach((entry, idx) => {
+      const normalized = normalizeCrmOrder(entry, idx);
+      if (!normalized || seen.has(normalized.id) || crmDeletedOrderIds.has(normalized.id)) return;
+      if (normalized.sourceLogId && crmDeletedOrderIds.has(normalized.sourceLogId)) return;
+      seen.add(normalized.id);
+      list.push(normalized);
+    });
+    return list.sort((a, b) => b.createdAt - a.createdAt);
+  } catch (error) {
+    console.warn("Could not read cached CRM orders.", error);
+    return [];
+  }
+}
+
+crmDeletedOrderIds = loadCrmDeletedOrderIds();
+crmOrdersList = loadInitialCrmOrders();
+
+function persistCrmOrdersLocal() {
+  crmOrdersList.sort((a, b) => b.createdAt - a.createdAt);
+  try {
+    localStorage.setItem(CRM_ORDERS_CACHE_KEY, JSON.stringify(crmOrdersList));
+  } catch (error) {
+    console.warn("Could not cache CRM orders locally.", error);
+  }
+}
+
+async function persistCrmOrdersToFirestore() {
+  if (!isOwnerMode || !firestoreDb) return;
+  try {
+    await firestoreDb
+      .collection("settings")
+      .doc("shopInfo")
+      .set(
+        {
+          crmOrders: crmOrdersList,
+          crmDeletedOrderIds: [...crmDeletedOrderIds]
+        },
+        { merge: true }
+      );
+  } catch (error) {
+    console.error("Failed to sync CRM orders to Firestore.", error);
+    showStoreToast("Saved locally. Cloud CRM sync failed.");
+  }
+}
+
+function mergeCloudCrmOrders(cloudArray) {
+  if (!Array.isArray(cloudArray)) return;
+  const byId = new Map();
+  crmOrdersList.forEach((order) => {
+    if (!crmDeletedOrderIds.has(order.id) && !(order.sourceLogId && crmDeletedOrderIds.has(order.sourceLogId))) {
+      byId.set(order.id, order);
+    }
+  });
+  cloudArray.forEach((raw, idx) => {
+    const normalized = normalizeCrmOrder(raw, idx);
+    if (!normalized) return;
+    if (crmDeletedOrderIds.has(normalized.id)) return;
+    if (normalized.sourceLogId && crmDeletedOrderIds.has(normalized.sourceLogId)) return;
+    const existing = byId.get(normalized.id);
+    if (!existing) {
+      byId.set(normalized.id, normalized);
+      return;
+    }
+    const existingWeight = Number(existing.stages.confirmed) + Number(existing.stages.packed) + Number(existing.stages.dispatched);
+    const cloudWeight = Number(normalized.stages.confirmed) + Number(normalized.stages.packed) + Number(normalized.stages.dispatched);
+    const mergedChecks = existing.packedItemChecks.length >= normalized.packedItemChecks.length
+      ? existing.packedItemChecks
+      : normalized.packedItemChecks;
+    const mergedItems = normalized.items.length > 0 ? normalized.items : existing.items;
+    if (cloudWeight >= existingWeight) {
+      byId.set(normalized.id, { ...normalized, items: mergedItems, packedItemChecks: mergedChecks });
+    } else {
+      byId.set(normalized.id, { ...existing, items: mergedItems, packedItemChecks: mergedChecks });
+    }
+  });
+  crmOrdersList = [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
+  persistCrmOrdersLocal();
+  if (crmOverlay && !crmOverlay.hidden) {
+    renderCrmOrders();
+  }
+}
+
+function addStorefrontOrderToCrm(order) {
+  if (!order || !order.customerName) return;
+  const orderId = String(order.crmOrderId || "").trim() || generateCrmOrderId();
+  if (crmOrdersList.some((item) => item.id === orderId)) return;
+  const summaryText = String(order.crmItemsSummary || order.shortItemSummary || "").trim();
+  const resolvedPhone = resolveCrmOrderPhone({
+    phone: order.phone,
+    customerPhone: order.customerPhone,
+    mobile: order.mobile,
+    contact: order.contact,
+    mobileNumber: order.mobileNumber,
+    address: order.deliveryAddress,
+    notes: order.deliveryNotes,
+    rawMessage: order.rawMessage,
+    itemsSummary: summaryText
+  });
+  const normalized = normalizeCrmOrder({
+    id: orderId,
+    source: "storefront",
+    customerName: order.customerName,
+    phone: resolvedPhone,
+    items: Array.isArray(order.items) ? order.items : [],
+    fullItemsText: summaryText,
+    itemsSummary: summaryText,
+    itemCount: Number(order.totalPackets) || 0,
+    totalAmount: Number(order.orderTotal) || 0,
+    address: order.deliveryAddress || "",
+    notes: order.deliveryNotes || "",
+    createdAt: Date.now(),
+    stages: {
+      confirmed: false,
+      confirmedAt: null,
+      packed: false,
+      packedAt: null,
+      dispatched: false,
+      dispatchedAt: null
+    }
+  });
+  if (!normalized) return;
+  crmOrdersList.unshift(normalized);
+  persistCrmOrdersLocal();
+  if (isOwnerMode && firestoreDb) {
+    void persistCrmOrdersToFirestore();
+  }
+  if (crmOverlay && !crmOverlay.hidden) {
+    renderCrmOrders();
+  }
+}
+
+async function syncOrdersLogIntoCrm() {
+  if (!isOwnerMode || !firestoreDb || isCrmSyncingLogs) return;
+  isCrmSyncingLogs = true;
+  try {
+    const snap = await firestoreDb
+      .collection("orders_log")
+      .orderBy("createdAt", "desc")
+      .limit(100)
+      .get();
+
+    const byLogId = new Map();
+    const byOrderId = new Map();
+    crmOrdersList.forEach((item) => {
+      if (item.sourceLogId) byLogId.set(item.sourceLogId, item);
+      if (item.id) byOrderId.set(item.id, item);
+    });
+    let importedCount = 0;
+    let backfilledCount = 0;
+
+    snap.forEach((doc) => {
+      const logId = doc.id;
+      const data = doc.data() || {};
+      const crmId = String(data.crmOrderId || "").trim() || `SM-${logId.slice(0, 6).toUpperCase()}`;
+      if (crmDeletedOrderIds.has(logId) || crmDeletedOrderIds.has(crmId)) return;
+
+      const importedPhone = resolveCrmOrderPhone({
+        phone: data.phone,
+        customerPhone: data.customerPhone,
+        mobile: data.mobile,
+        contact: data.contact,
+        mobileNumber: data.mobileNumber,
+        address: data.address,
+        notes: data.notes,
+        rawMessage: data.rawMessage,
+        summary: data.summary
+      });
+
+      const sourceArrays = [data.items, data.cartItems, data.products, data.lineItems];
+      const matchedItemsArr = sourceArrays.find((arr) => Array.isArray(arr) && arr.length > 0) || [];
+      const importedFullText = String(data.fullItemsText || data.rawItems || "").trim();
+
+      const existing = byLogId.get(logId) || byOrderId.get(crmId);
+      if (existing) {
+        if (!existing.phone && importedPhone) {
+          existing.phone = importedPhone;
+          backfilledCount += 1;
+        }
+        if ((!Array.isArray(existing.items) || existing.items.length === 0) && matchedItemsArr.length > 0) {
+          const temp = normalizeCrmOrder({ ...existing, items: matchedItemsArr });
+          if (temp && temp.items.length > 0) {
+            existing.items = temp.items;
+            backfilledCount += 1;
+          }
+        }
+        if (!existing.fullItemsText && importedFullText) {
+          existing.fullItemsText = importedFullText;
+          backfilledCount += 1;
+        }
+        return;
+      }
+
+      const imported = normalizeCrmOrder({
+        id: crmId,
+        sourceLogId: logId,
+        source: "storefront",
+        customerName: data.customerName || "Customer",
+        phone: importedPhone,
+        items: matchedItemsArr,
+        fullItemsText: importedFullText,
+        itemsSummary: data.summary || "",
+        itemCount: Number(data.itemCount) || 0,
+        totalAmount: Number(data.totalAmount) || 0,
+        address: data.address || "",
+        notes: data.notes || "",
+        rawMessage: data.rawMessage || "",
+        createdAt: Number(data.createdAt) || Date.now(),
+        stages: {
+          confirmed: false,
+          confirmedAt: null,
+          packed: false,
+          packedAt: null,
+          dispatched: false,
+          dispatchedAt: null
+        }
+      });
+      if (imported) {
+        crmOrdersList.push(imported);
+        byLogId.set(logId, imported);
+        byOrderId.set(crmId, imported);
+        importedCount += 1;
+      }
+    });
+
+    if (importedCount > 0 || backfilledCount > 0) {
+      persistCrmOrdersLocal();
+      await persistCrmOrdersToFirestore();
+      if (crmOverlay && !crmOverlay.hidden) {
+        renderCrmOrders();
+      }
+    }
+  } catch (error) {
+    console.warn("Could not sync storefront orders_log into CRM.", error);
+  } finally {
+    isCrmSyncingLogs = false;
+  }
+}
+
+function getCrmOrderPipelineStage(order) {
+  const stages = order && order.stages ? order.stages : {};
+  if (stages.confirmed && stages.packed && stages.dispatched) return "completed";
+  if (stages.packed && !stages.dispatched) return "dispatch";
+  if (stages.confirmed && !stages.packed) return "packing";
+  return "to-confirm";
+}
+
+function formatCrmTimestamp(timestamp) {
+  const num = Number(timestamp);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true
+    }).format(new Date(num));
+  } catch (error) {
+    return new Date(num).toLocaleString();
+  }
+}
+
+function createCrmCheckSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.6");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  poly.setAttribute("points", "20 6 9 17 4 12");
+  svg.append(poly);
+  return svg;
+}
+
+function createCrmChatSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z");
+  svg.append(path);
+  return svg;
+}
+
+function createCrmTrashSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const p1 = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  p1.setAttribute("points", "3 6 5 6 21 6");
+  const p2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p2.setAttribute("d", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2");
+  svg.append(p1, p2);
+  return svg;
+}
+
+function getActiveCrmFilterPill() {
+  if (!crmFilterBar) return null;
+  return (
+    crmFilterBar.querySelector(".crm-filter-pill.is-active") ||
+    crmFilterBar.querySelector(".crm-filter-pill") ||
+    null
+  );
+}
+
+function moveCrmFilterIndicator(activePill, instant = false) {
+  if (!crmFilterBar || !crmFilterIndicator || !activePill || (crmOverlay && crmOverlay.hidden)) return;
+  const left = activePill.offsetLeft;
+  const width = activePill.offsetWidth;
+  const top = activePill.offsetTop;
+  const height = activePill.offsetHeight;
+  if (!width || !height) return;
+
+  crmFilterBar.classList.add("has-sliding-indicator");
+  if (instant || prefersReducedMotion()) {
+    crmFilterIndicator.style.transition = "none";
+  }
+  crmFilterIndicator.style.top = `${top}px`;
+  crmFilterIndicator.style.height = `${height}px`;
+  crmFilterIndicator.style.width = `${width}px`;
+  crmFilterIndicator.style.transform = `translateX(${left}px)`;
+
+  if (instant || prefersReducedMotion()) {
+    void crmFilterIndicator.offsetWidth;
+    crmFilterIndicator.style.transition = "";
+  } else if (typeof crmFilterBar.scrollTo === "function") {
+    const scrollTarget = left - (crmFilterBar.clientWidth / 2) + (width / 2);
+    crmFilterBar.scrollTo({ left: Math.max(0, scrollTarget), behavior: "smooth" });
+  }
+}
+
+function renderCrmFilterCounts(skipIndicatorMove = false) {
+  if (!crmFilterBar) return;
+  const counts = {
+    all: crmOrdersList.length,
+    "to-confirm": 0,
+    packing: 0,
+    dispatch: 0,
+    completed: 0
+  };
+  crmOrdersList.forEach((order) => {
+    const bucket = getCrmOrderPipelineStage(order);
+    if (Object.prototype.hasOwnProperty.call(counts, bucket)) {
+      counts[bucket] += 1;
+    }
+  });
+
+  const labelMap = {
+    all: "All",
+    "to-confirm": "To Confirm",
+    packing: "Packing",
+    dispatch: "Dispatch",
+    completed: "Completed"
+  };
+
+  crmFilterBar.querySelectorAll("button[data-crm-filter]").forEach((btn) => {
+    const key = btn.dataset.crmFilter;
+    const baseLabel = labelMap[key] || key;
+    const count = Object.prototype.hasOwnProperty.call(counts, key) ? counts[key] : 0;
+    btn.textContent = `${baseLabel} (${count})`;
+  });
+
+  if (!skipIndicatorMove) {
+    moveCrmFilterIndicator(getActiveCrmFilterPill(), true);
+  }
+}
+
+function createCrmStageBox({ orderId, title, pendingLabel, doneLabel, pendingBtnLabel, doneBtnLabel, isDone, isLocked, timestamp, stageKey }) {
+  const box = makeElement(
+    "div",
+    `crm-stage-box${isDone ? " is-done" : ""}${isLocked ? " is-locked" : ""}`
+  );
+  const head = makeElement("div", "crm-stage-head");
+  head.append(
+    makeElement("span", "crm-stage-title", title),
+    makeElement("span", "crm-stage-status", isDone ? doneLabel : pendingLabel)
+  );
+  const timeText = isDone && timestamp ? formatCrmTimestamp(timestamp) : (isLocked ? "Complete prior stage" : "Awaiting action");
+  const timeEl = makeElement("div", "crm-stage-time", timeText);
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `crm-stage-btn${isDone ? " is-done" : ""}`;
+  btn.dataset.crmStageOrder = orderId;
+  btn.dataset.crmStageKey = stageKey;
+  btn.disabled = isLocked;
+  if (isDone) {
+    btn.append(createCrmCheckSvg(), makeElement("span", "", doneBtnLabel));
+  } else {
+    btn.textContent = pendingBtnLabel;
+  }
+
+  box.append(head, timeEl, btn);
+  return box;
+}
+
+function renderCrmOrders(options = {}) {
+  const { skipIndicatorMove = false } = options;
+  if (!crmOrdersListContainer) return;
+  renderCrmFilterCounts(skipIndicatorMove);
+
+  const q = crmSearchQuery.trim().toLowerCase();
+  const filtered = crmOrdersList.filter((order) => {
+    if (activeCrmFilter !== "all" && getCrmOrderPipelineStage(order) !== activeCrmFilter) {
+      return false;
+    }
+    if (!q) return true;
+    const haystack = [
+      order.customerName,
+      order.phone,
+      order.id,
+      order.itemsSummary
+    ].join(" ").toLowerCase();
+    return haystack.includes(q);
+  });
+
+  crmOrdersListContainer.replaceChildren();
+  if (crmEmptyMsg) {
+    crmEmptyMsg.hidden = filtered.length > 0;
+  }
+
+  let didBackfillPhone = false;
+  filtered.forEach((order) => {
+    const pipelineStage = getCrmOrderPipelineStage(order);
+    const isCompleted = pipelineStage === "completed";
+    const card = makeElement("article", `crm-order-card${isCompleted ? " is-completed" : ""}`);
+
+    const cardTop = makeElement("div", "crm-card-top");
+    const metaLeft = makeElement("div", "crm-order-meta-left");
+    metaLeft.append(
+      makeElement("span", "crm-order-id-pill", `#${order.id}`),
+      makeElement("span", "crm-order-date", formatCrmTimestamp(order.createdAt)),
+      makeElement("span", "crm-order-source-pill", order.source === "storefront" ? "Storefront" : "Manual")
+    );
+
+    let badgeClass = "crm-status-badge--pending";
+    let badgeText = "Pending Confirmation";
+    if (isCompleted) {
+      badgeClass = "crm-status-badge--completed";
+      badgeText = "Ready / Completed";
+    } else if (pipelineStage === "dispatch") {
+      badgeClass = "crm-status-badge--progress";
+      badgeText = "Ready to Dispatch";
+    } else if (pipelineStage === "packing") {
+      badgeClass = "crm-status-badge--progress";
+      badgeText = "Packing";
+    }
+    const statusBadge = makeElement("span", `crm-status-badge ${badgeClass}`, badgeText);
+    cardTop.append(metaLeft, statusBadge);
+
+    const customerRow = makeElement("div", "crm-customer-row");
+    const customerInfo = makeElement("div", "crm-customer-info");
+    customerInfo.append(makeElement("h3", "crm-customer-name", order.customerName));
+    const subline = makeElement("div", "crm-customer-subline");
+    const resolvedPhone = resolveCrmOrderPhone(order);
+    if (resolvedPhone && order.phone !== resolvedPhone) {
+      order.phone = resolvedPhone;
+      didBackfillPhone = true;
+    }
+    if (!resolvedPhone && editingCrmPhoneOrderId === order.id) {
+      const editor = makeElement("div", "crm-inline-phone-editor");
+      const phoneInput = document.createElement("input");
+      phoneInput.type = "tel";
+      phoneInput.className = "crm-inline-phone-input";
+      phoneInput.inputMode = "numeric";
+      phoneInput.maxLength = 15;
+      phoneInput.placeholder = "10-digit mobile";
+      phoneInput.value = order.phone || "";
+      phoneInput.dataset.crmPhoneInput = order.id;
+
+      const savePhoneBtn = makeElement("button", "crm-inline-phone-save", "Save");
+      savePhoneBtn.type = "button";
+      savePhoneBtn.dataset.crmSavePhone = order.id;
+
+      const cancelPhoneBtn = makeElement("button", "crm-inline-phone-cancel", "Cancel");
+      cancelPhoneBtn.type = "button";
+      cancelPhoneBtn.dataset.crmCancelPhone = order.id;
+
+      editor.append(phoneInput, savePhoneBtn, cancelPhoneBtn);
+      subline.append(editor);
+      if (shouldFocusCrmPhoneInput) {
+        shouldFocusCrmPhoneInput = false;
+        requestAnimationFrame(() => phoneInput.focus({ preventScroll: true }));
+      }
+    } else if (resolvedPhone) {
+      const waDigits = formatCrmWhatsAppUrlPhone(resolvedPhone);
+      const parsed = parseExecutiveIndianMobile(waDigits || resolvedPhone);
+      const displayPhone = parsed ? formatPhoneDisplay(parsed.phone12) : resolvedPhone;
+      const phoneLink = makeElement("a", "crm-customer-phone", displayPhone);
+      phoneLink.href = `tel:+${waDigits || resolvedPhone}`;
+      subline.append(phoneLink);
+    } else {
+      const addPhoneBtn = makeElement("button", "crm-add-phone-btn", "+ Add Phone");
+      addPhoneBtn.type = "button";
+      addPhoneBtn.dataset.crmAddPhone = order.id;
+      subline.append(addPhoneBtn);
+    }
+    const itemLabel = order.itemCount > 0
+      ? `${order.itemCount} ${order.itemCount === 1 ? "item" : "items"}`
+      : "Order details";
+    const itemsBtn = makeElement("button", "crm-items-btn", itemLabel);
+    itemsBtn.type = "button";
+    itemsBtn.dataset.crmOpenChecklist = order.id;
+    itemsBtn.setAttribute("aria-label", `Open packing checklist for order #${order.id} (${itemLabel})`);
+    subline.append(itemsBtn);
+    customerInfo.append(subline);
+
+    const totalEl = makeElement("div", "crm-order-total", `₹${order.totalAmount}`);
+    customerRow.append(customerInfo, totalEl);
+
+    card.append(cardTop, customerRow);
+
+    const { addressText, noteText } = resolveCrmOrderAddressAndNote(order);
+    if (addressText || noteText) {
+      const summaryBox = makeElement("div", "crm-items-box");
+      if (addressText) {
+        const addrLine = makeElement("p", "crm-summary-line");
+        addrLine.append(makeElement("strong", "", "Address:"), document.createTextNode(` ${addressText}`));
+        summaryBox.append(addrLine);
+      }
+      if (noteText) {
+        const noteLine = makeElement("p", "crm-summary-line");
+        noteLine.append(makeElement("strong", "", "Note:"), document.createTextNode(` ${noteText}`));
+        summaryBox.append(noteLine);
+      }
+      card.append(summaryBox);
+    }
+
+    const stepper = makeElement("div", "crm-stepper");
+    stepper.append(
+      createCrmStageBox({
+        orderId: order.id,
+        title: "1. Confirm Order",
+        pendingLabel: "Pending",
+        doneLabel: "Confirmed",
+        pendingBtnLabel: "Confirm Order",
+        doneBtnLabel: "Confirmed",
+        isDone: order.stages.confirmed,
+        isLocked: false,
+        timestamp: order.stages.confirmedAt,
+        stageKey: "confirmed"
+      }),
+      createCrmStageBox({
+        orderId: order.id,
+        title: "2. Packing",
+        pendingLabel: "Not Packed",
+        doneLabel: "Packed",
+        pendingBtnLabel: "Mark Packed",
+        doneBtnLabel: "Packed",
+        isDone: order.stages.packed,
+        isLocked: !order.stages.confirmed,
+        timestamp: order.stages.packedAt,
+        stageKey: "packed"
+      }),
+      createCrmStageBox({
+        orderId: order.id,
+        title: "3. Dispatch",
+        pendingLabel: "Not Dispatched",
+        doneLabel: "Dispatched",
+        pendingBtnLabel: "Mark Dispatched",
+        doneBtnLabel: "Dispatched",
+        isDone: order.stages.dispatched,
+        isLocked: !order.stages.packed,
+        timestamp: order.stages.dispatchedAt,
+        stageKey: "dispatched"
+      })
+    );
+
+    const footer = makeElement("div", "crm-card-footer");
+    const waBtn = document.createElement("button");
+    waBtn.type = "button";
+    waBtn.className = "crm-wa-update-btn";
+    waBtn.dataset.crmWhatsapp = order.id;
+    waBtn.append(createCrmChatSvg(), makeElement("span", "", "WhatsApp Update"));
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "crm-delete-btn";
+    deleteBtn.dataset.crmDelete = order.id;
+    deleteBtn.append(createCrmTrashSvg(), makeElement("span", "", "Delete"));
+
+    footer.append(waBtn, deleteBtn);
+    card.append(stepper, footer);
+    crmOrdersListContainer.append(card);
+  });
+
+  if (didBackfillPhone) {
+    persistCrmOrdersLocal();
+  }
+}
+
+function toggleCrmOrderStage(orderId, stageKey) {
+  if (!isOwnerMode) return;
+  const order = crmOrdersList.find((item) => item.id === orderId);
+  if (!order) return;
+
+  const now = Date.now();
+  let stageActivated = false;
+
+  if (stageKey === "confirmed") {
+    const next = !order.stages.confirmed;
+    order.stages.confirmed = next;
+    order.stages.confirmedAt = next ? now : null;
+    stageActivated = next;
+    if (!next) {
+      order.stages.packed = false;
+      order.stages.packedAt = null;
+      order.stages.dispatched = false;
+      order.stages.dispatchedAt = null;
+    }
+  } else if (stageKey === "packed") {
+    if (!order.stages.confirmed) return;
+    const next = !order.stages.packed;
+    order.stages.packed = next;
+    order.stages.packedAt = next ? now : null;
+    stageActivated = next;
+    if (!next) {
+      order.stages.dispatched = false;
+      order.stages.dispatchedAt = null;
+    }
+  } else if (stageKey === "dispatched") {
+    if (!order.stages.packed) return;
+    const next = !order.stages.dispatched;
+    order.stages.dispatched = next;
+    order.stages.dispatchedAt = next ? now : null;
+    stageActivated = next;
+  }
+
+  persistCrmOrdersLocal();
+  renderCrmOrders();
+  void persistCrmOrdersToFirestore();
+
+  if (stageActivated && (stageKey === "confirmed" || stageKey === "dispatched")) {
+    sendCrmStageWhatsApp(order, stageKey);
+  }
+}
+
+function buildCrmStageMessage(order, stage) {
+  const name = order.customerName || "Customer";
+  const id = order.id;
+  const total = order.totalAmount || 0;
+  if (stage === "dispatched") {
+    return `Hello ${name}, your Sawai Masale order #${id} has been dispatched for delivery. Thank you for shopping with Sawai Masale, Tulshibaug.`;
+  }
+  if (stage === "confirmed" || stage === "packed") {
+    return `Hello ${name}, your Sawai Masale order #${id} (Total: Rs ${total}) has been confirmed. We will notify you once it is dispatched.`;
+  }
+  return `Hello ${name}, we have received your Sawai Masale order #${id} (Total: Rs ${total}) and will confirm it shortly.`;
+}
+
+function saveCrmOrderPhone(orderId, rawInput, { showToast = true } = {}) {
+  const order = crmOrdersList.find((item) => item.id === orderId);
+  if (!order) return "";
+  const cleanTenDigit = extractTenDigitIndianPhone(rawInput) || extractIndianMobileFromText(rawInput);
+  const waPhone = cleanTenDigit || normalizeCrmWhatsAppPhone(rawInput);
+  if (!waPhone) return "";
+  order.phone = cleanTenDigit || waPhone;
+  editingCrmPhoneOrderId = null;
+  shouldFocusCrmPhoneInput = false;
+  persistCrmOrdersLocal();
+  renderCrmOrders();
+  void persistCrmOrdersToFirestore();
+  if (showToast) {
+    showStoreToast("Phone number saved", { checkIcon: true });
+  }
+  return order.phone;
+}
+
+function sendCrmStageWhatsApp(order, stage) {
+  if (!order) return;
+  let resolvedPhone = resolveCrmOrderPhone(order);
+  if (resolvedPhone && order.phone !== resolvedPhone) {
+    order.phone = resolvedPhone;
+    persistCrmOrdersLocal();
+    void persistCrmOrdersToFirestore();
+  }
+
+  if (!resolvedPhone) {
+    const promptInput = window.prompt(
+      "Customer phone number not found. Enter 10-digit mobile number to send WhatsApp update:"
+    );
+    if (promptInput === null) return;
+    const trimmed = String(promptInput || "").trim();
+    if (!trimmed) {
+      showStoreToast("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    resolvedPhone = saveCrmOrderPhone(order.id, trimmed, { showToast: true });
+    if (!resolvedPhone) {
+      showStoreToast("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+  }
+
+  const waTargetPhone = formatCrmWhatsAppUrlPhone(resolvedPhone);
+  if (!waTargetPhone) return;
+  const msg = buildCrmStageMessage(order, stage);
+  window.open(
+    `https://wa.me/${waTargetPhone}?text=${encodeURIComponent(msg)}`,
+    "_blank",
+    "noopener"
+  );
+}
+
+function openCrmWhatsAppUpdate(orderId) {
+  const order = crmOrdersList.find((item) => item.id === orderId);
+  if (!order) return;
+  let currentStage = "pending";
+  if (order.stages.dispatched) {
+    currentStage = "dispatched";
+  } else if (order.stages.confirmed) {
+    currentStage = "confirmed";
+  }
+  sendCrmStageWhatsApp(order, currentStage);
+}
+
+function deleteCrmOrder(orderId) {
+  if (!isOwnerMode) return;
+  const target = crmOrdersList.find((item) => item.id === orderId);
+  if (!target) return;
+  if (!window.confirm(`Delete order #${target.id} for "${target.customerName}"?`)) return;
+
+  crmDeletedOrderIds.add(target.id);
+  if (target.sourceLogId) {
+    crmDeletedOrderIds.add(target.sourceLogId);
+  }
+  saveCrmDeletedOrderIds();
+
+  crmOrdersList = crmOrdersList.filter((item) => item.id !== orderId);
+  persistCrmOrdersLocal();
+  renderCrmOrders();
+  void persistCrmOrdersToFirestore();
+  showStoreToast("Order deleted", { checkIcon: true });
+}
+
+function syncCrmSearchClearButton() {
+  if (!crmSearchClear || !crmSearchInput) return;
+  crmSearchClear.hidden = !crmSearchInput.value.trim();
+}
+
+function openCrmOverlay() {
+  if (!isOwnerMode || !crmOverlay) return;
+  savedCrmScrollY = window.scrollY || window.pageYOffset || 0;
+  crmOverlay.hidden = false;
+  crmOverlay.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+  renderCrmOrders();
+  requestAnimationFrame(() => moveCrmFilterIndicator(getActiveCrmFilterPill(), true));
+  void syncOrdersLogIntoCrm();
+}
+
+function closeCrmOverlay() {
+  if (!crmOverlay || crmOverlay.hidden) return;
+  editingCrmPhoneOrderId = null;
+  shouldFocusCrmPhoneInput = false;
+  closeCrmChecklistModal();
+  crmOverlay.hidden = true;
+  document.body.style.overflow = "";
+  window.scrollTo(0, savedCrmScrollY);
+}
+
+function resolveCrmOrderAddressAndNote(order) {
+  if (!order || typeof order !== "object") {
+    return { addressText: "", noteText: "" };
+  }
+
+  let addressText = String(order.address || "").trim();
+  let noteText = String(order.note || order.notes || order.additionalNote || "").trim();
+  const combinedSource = String(order.itemsSummary || order.summary || "").trim();
+
+  if (!addressText && combinedSource) {
+    const addrParts = combinedSource.split(/(?:\|\s*)?Address:\s*/i);
+    if (addrParts.length > 1) {
+      addressText = addrParts.slice(1).join("Address: ").replace(/\s*\|\s*Note:[\s\S]*$/i, "").trim();
+    }
+  }
+  if (addressText) {
+    addressText = addressText.replace(/^Address:\s*/i, "").trim();
+  }
+
+  if (!noteText && combinedSource) {
+    const noteMatch = combinedSource.match(/(?:^|\|)\s*Note:\s*([\s\S]+)$/i);
+    if (noteMatch && noteMatch[1]) {
+      noteText = noteMatch[1].replace(/(?:\|\s*)?Address:[\s\S]*$/i, "").trim();
+    }
+  }
+
+  return { addressText, noteText };
+}
+
+function getCrmOrderChecklistData(order) {
+  if (!order) return { items: [], isTruncatedLegacy: false };
+
+  const arrayCandidates = [order.items, order.cartItems, order.products, order.lineItems];
+  const fullArray = arrayCandidates.find((arr) => Array.isArray(arr) && arr.length > 0);
+  if (fullArray) {
+    const items = fullArray
+      .map((entry, idx) => {
+        if (!entry || typeof entry !== "object") return null;
+        const name = String(entry.name || entry.title || "").trim();
+        if (!name) return null;
+        const size = String(entry.size || entry.unit || entry.packSize || "").trim();
+        const qty = Math.max(1, Math.round(Number(entry.qty || entry.quantity) || 1));
+        return {
+          key: String(idx),
+          label: size ? `${name} (${size})` : name,
+          qty
+        };
+      })
+      .filter(Boolean);
+    if (items.length > 0) {
+      return { items, isTruncatedLegacy: false };
+    }
+  }
+
+  let rawSummary = String(
+    order.fullItemsText || order.rawItems || order.itemsSummary || order.summary || ""
+  ).trim();
+  if (!rawSummary) return { items: [], isTruncatedLegacy: false };
+
+  rawSummary = rawSummary.replace(/\s*\|\s*Note:[\s\S]*$/i, "").trim();
+  rawSummary = rawSummary.replace(/\s*(?:\|\s*)?Address:[\s\S]*$/i, "").trim();
+  const isTruncatedLegacy = /(?:,|\s)*\+\d+\s+more\s*$/i.test(rawSummary);
+  if (isTruncatedLegacy) {
+    rawSummary = rawSummary.replace(/(?:,|\s)*\+\d+\s+more\s*$/i, "").trim();
+  }
+  if (!rawSummary) return { items: [], isTruncatedLegacy };
+
+  const segments = rawSummary.split(/\s*(?:,|\n|;)\s*/).map((part) => part.trim()).filter(Boolean);
+  const items = segments.map((segment, idx) => {
+    const cleanSeg = segment.replace(/(?:,|\s)*\+\d+\s+more\s*$/i, "").trim();
+    const leadingQtyMatch = cleanSeg.match(/^(\d+)\s*[x×]\s*(.+)$/i);
+    if (leadingQtyMatch) {
+      return {
+        key: String(idx),
+        label: leadingQtyMatch[2].trim(),
+        qty: Math.max(1, Number(leadingQtyMatch[1]) || 1)
+      };
+    }
+    const trailingQtyMatch = cleanSeg.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
+    if (trailingQtyMatch) {
+      return {
+        key: String(idx),
+        label: trailingQtyMatch[1].trim(),
+        qty: Math.max(1, Number(trailingQtyMatch[2]) || 1)
+      };
+    }
+    return {
+      key: String(idx),
+      label: cleanSeg,
+      qty: 1
+    };
+  });
+
+  return { items, isTruncatedLegacy };
+}
+
+function parseCrmOrderChecklistItems(order) {
+  return getCrmOrderChecklistData(order).items;
+}
+
+function syncCrmChecklistProgress(order, checklistItems) {
+  const totalCount = checklistItems.length;
+  const checkedSet = new Set(Array.isArray(order && order.packedItemChecks) ? order.packedItemChecks : []);
+  const packedCount = checklistItems.filter((item) => checkedSet.has(item.key)).length;
+  const totalPackets = checklistItems.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
+  const packedPackets = checklistItems.reduce(
+    (sum, item) => (checkedSet.has(item.key) ? sum + (Number(item.qty) || 1) : sum),
+    0
+  );
+  const pct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
+  const isAllChecked = totalCount > 0 && packedCount === totalCount;
+  const isAlreadyPacked = Boolean(order && order.stages && order.stages.packed);
+
+  if (crmChecklistProgressCount) {
+    if (totalPackets > totalCount) {
+      crmChecklistProgressCount.textContent = `${packedCount} / ${totalCount} varieties (${packedPackets} / ${totalPackets} packets packed)`;
+    } else {
+      crmChecklistProgressCount.textContent = `${packedCount} / ${totalCount} packed`;
+    }
+    crmChecklistProgressCount.classList.toggle("is-all-packed", isAllChecked || isAlreadyPacked);
+  }
+  if (crmChecklistProgressFill) {
+    crmChecklistProgressFill.style.width = `${isAlreadyPacked && totalCount === 0 ? 100 : pct}%`;
+    crmChecklistProgressFill.classList.toggle("is-all-packed", isAllChecked || isAlreadyPacked);
+  }
+  if (crmChecklistMarkPackedBtn) {
+    crmChecklistMarkPackedBtn.classList.toggle("is-packed", isAlreadyPacked);
+    crmChecklistMarkPackedBtn.classList.toggle("is-ready", !isAlreadyPacked && isAllChecked);
+    crmChecklistMarkPackedBtn.textContent = isAlreadyPacked ? "Order Packed" : "Mark Order Packed";
+  }
+}
+
+function openCrmChecklistModal(orderId) {
+  if (!isOwnerMode || !crmChecklistModal) return;
+  const order = crmOrdersList.find((item) => item.id === orderId);
+  if (!order) return;
+
+  activeCrmChecklistOrderId = order.id;
+  if (crmChecklistOrderId) crmChecklistOrderId.textContent = `#${order.id}`;
+  if (crmChecklistTotal) crmChecklistTotal.textContent = `₹${order.totalAmount}`;
+  if (crmChecklistTitle) crmChecklistTitle.textContent = order.customerName;
+
+  const resolvedPhone = resolveCrmOrderPhone(order);
+  if (crmChecklistPhone) {
+    if (resolvedPhone) {
+      const waDigits = formatCrmWhatsAppUrlPhone(resolvedPhone);
+      const parsed = parseExecutiveIndianMobile(waDigits || resolvedPhone);
+      crmChecklistPhone.textContent = parsed ? formatPhoneDisplay(parsed.phone12) : resolvedPhone;
+      crmChecklistPhone.hidden = false;
+    } else {
+      crmChecklistPhone.textContent = "";
+      crmChecklistPhone.hidden = true;
+    }
+  }
+
+  if (crmChecklistAddress) {
+    if (order.address) {
+      crmChecklistAddress.textContent = `Address: ${order.address}`;
+      crmChecklistAddress.hidden = false;
+    } else {
+      crmChecklistAddress.textContent = "";
+      crmChecklistAddress.hidden = true;
+    }
+  }
+
+  const { items: checklistItems, isTruncatedLegacy } = getCrmOrderChecklistData(order);
+  const checkedSet = new Set(Array.isArray(order.packedItemChecks) ? order.packedItemChecks : []);
+
+  if (crmChecklistItemsContainer) {
+    crmChecklistItemsContainer.replaceChildren();
+    checklistItems.forEach((item) => {
+      const isChecked = checkedSet.has(item.key);
+      const row = makeElement("label", `crm-checklist-row${isChecked ? " is-checked" : ""}`);
+      row.dataset.crmCheckKey = item.key;
+
+      const left = makeElement("span", "crm-checklist-row-left");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "crm-checklist-checkbox";
+      checkbox.checked = isChecked;
+      checkbox.dataset.crmCheckKey = item.key;
+
+      const nameEl = makeElement("span", "crm-checklist-item-name", item.label);
+      left.append(checkbox, nameEl);
+
+      const qtyBadge = makeElement("span", "crm-checklist-qty-badge", `× ${item.qty}`);
+      row.append(left, qtyBadge);
+      crmChecklistItemsContainer.append(row);
+    });
+  }
+
+  if (crmChecklistLegacyNote) {
+    crmChecklistLegacyNote.hidden = !isTruncatedLegacy;
+  }
+  if (crmChecklistEmpty) {
+    crmChecklistEmpty.hidden = checklistItems.length > 0;
+  }
+
+  syncCrmChecklistProgress(order, checklistItems);
+  crmChecklistModal.hidden = false;
+  if (crmChecklistCloseBtn) {
+    crmChecklistCloseBtn.focus({ preventScroll: true });
+  }
+}
+
+function closeCrmChecklistModal() {
+  if (!crmChecklistModal || crmChecklistModal.hidden) return;
+  crmChecklistModal.hidden = true;
+  activeCrmChecklistOrderId = null;
+}
+
+function toggleCrmChecklistItem(orderId, itemKey, isChecked) {
+  if (!isOwnerMode) return;
+  const order = crmOrdersList.find((item) => item.id === orderId);
+  if (!order) return;
+
+  const nextChecks = new Set(Array.isArray(order.packedItemChecks) ? order.packedItemChecks : []);
+  if (isChecked) {
+    nextChecks.add(String(itemKey));
+  } else {
+    nextChecks.delete(String(itemKey));
+  }
+  order.packedItemChecks = [...nextChecks];
+
+  const checklistItems = parseCrmOrderChecklistItems(order);
+  if (crmChecklistItemsContainer) {
+    const row = [...crmChecklistItemsContainer.querySelectorAll(".crm-checklist-row")]
+      .find((el) => el.dataset.crmCheckKey === String(itemKey));
+    if (row) {
+      row.classList.toggle("is-checked", Boolean(isChecked));
+    }
+  }
+  syncCrmChecklistProgress(order, checklistItems);
+  persistCrmOrdersLocal();
+  void persistCrmOrdersToFirestore();
+}
+
+function markCrmOrderPackedFromChecklist() {
+  if (!isOwnerMode || !activeCrmChecklistOrderId) return;
+  const order = crmOrdersList.find((item) => item.id === activeCrmChecklistOrderId);
+  if (!order) {
+    closeCrmChecklistModal();
+    return;
+  }
+
+  if (!order.stages.packed) {
+    const now = Date.now();
+    if (!order.stages.confirmed) {
+      order.stages.confirmed = true;
+      order.stages.confirmedAt = now;
+    }
+    order.stages.packed = true;
+    order.stages.packedAt = now;
+    persistCrmOrdersLocal();
+    renderCrmOrders();
+    void persistCrmOrdersToFirestore();
+    showStoreToast("Order marked packed", { checkIcon: true });
+  }
+
+  closeCrmChecklistModal();
+}
+
+function initCrmFeature() {
+  if (ownerCrmBtn) {
+    ownerCrmBtn.addEventListener("click", openCrmOverlay);
+  }
+  if (crmBackBtn) {
+    crmBackBtn.addEventListener("click", closeCrmOverlay);
+  }
+
+  if (crmSearchInput) {
+    crmSearchInput.addEventListener("input", (event) => {
+      crmSearchQuery = event.target.value || "";
+      syncCrmSearchClearButton();
+      renderCrmOrders();
+    });
+  }
+  if (crmSearchClear && crmSearchInput) {
+    crmSearchClear.addEventListener("click", () => {
+      crmSearchInput.value = "";
+      crmSearchQuery = "";
+      syncCrmSearchClearButton();
+      renderCrmOrders();
+      crmSearchInput.focus({ preventScroll: true });
+    });
+  }
+  syncCrmSearchClearButton();
+
+  if (crmFilterBar) {
+    crmFilterBar.addEventListener("click", (event) => {
+      const pill = event.target.closest("button[data-crm-filter]");
+      if (!pill) return;
+      const nextFilter = pill.dataset.crmFilter || "all";
+      if (nextFilter === activeCrmFilter) return;
+
+      activeCrmFilter = nextFilter;
+      crmFilterBar.querySelectorAll("button[data-crm-filter]").forEach((btn) => {
+        const isActive = btn === pill;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+      });
+      moveCrmFilterIndicator(pill, false);
+      renderCrmOrders({ skipIndicatorMove: true });
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    if (crmOverlay && !crmOverlay.hidden) {
+      moveCrmFilterIndicator(getActiveCrmFilterPill(), true);
+    }
+  });
+
+  if (crmOrdersListContainer) {
+    crmOrdersListContainer.addEventListener("click", (event) => {
+      const checklistBtn = event.target.closest("button[data-crm-open-checklist]");
+      if (checklistBtn) {
+        openCrmChecklistModal(checklistBtn.dataset.crmOpenChecklist);
+        return;
+      }
+
+      const addPhoneBtn = event.target.closest("button[data-crm-add-phone]");
+      if (addPhoneBtn) {
+        editingCrmPhoneOrderId = addPhoneBtn.dataset.crmAddPhone || null;
+        shouldFocusCrmPhoneInput = true;
+        renderCrmOrders();
+        return;
+      }
+
+      const cancelPhoneBtn = event.target.closest("button[data-crm-cancel-phone]");
+      if (cancelPhoneBtn) {
+        editingCrmPhoneOrderId = null;
+        shouldFocusCrmPhoneInput = false;
+        renderCrmOrders();
+        return;
+      }
+
+      const savePhoneBtn = event.target.closest("button[data-crm-save-phone]");
+      if (savePhoneBtn) {
+        const orderId = savePhoneBtn.dataset.crmSavePhone;
+        const editor = savePhoneBtn.closest(".crm-inline-phone-editor");
+        const inputEl = editor ? editor.querySelector(".crm-inline-phone-input") : null;
+        const saved = saveCrmOrderPhone(orderId, inputEl ? inputEl.value : "", { showToast: true });
+        if (!saved) {
+          showStoreToast("Enter a valid 10-digit Indian mobile number.");
+          if (inputEl) inputEl.focus();
+        }
+        return;
+      }
+
+      const stageBtn = event.target.closest("button[data-crm-stage-order]");
+      if (stageBtn) {
+        toggleCrmOrderStage(stageBtn.dataset.crmStageOrder, stageBtn.dataset.crmStageKey);
+        return;
+      }
+
+      const waBtn = event.target.closest("button[data-crm-whatsapp]");
+      if (waBtn) {
+        openCrmWhatsAppUpdate(waBtn.dataset.crmWhatsapp);
+        return;
+      }
+
+      const deleteBtn = event.target.closest("button[data-crm-delete]");
+      if (deleteBtn) {
+        deleteCrmOrder(deleteBtn.dataset.crmDelete);
+      }
+    });
+
+    crmOrdersListContainer.addEventListener("keydown", (event) => {
+      const inputEl = event.target.closest(".crm-inline-phone-input");
+      if (!inputEl) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const saved = saveCrmOrderPhone(inputEl.dataset.crmPhoneInput, inputEl.value, { showToast: true });
+        if (!saved) {
+          showStoreToast("Enter a valid 10-digit Indian mobile number.");
+          inputEl.focus();
+        }
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        editingCrmPhoneOrderId = null;
+        shouldFocusCrmPhoneInput = false;
+        renderCrmOrders();
+      }
+    });
+  }
+
+  if (crmChecklistCloseBtn) {
+    crmChecklistCloseBtn.addEventListener("click", closeCrmChecklistModal);
+  }
+  if (crmChecklistFooterClose) {
+    crmChecklistFooterClose.addEventListener("click", closeCrmChecklistModal);
+  }
+  if (crmChecklistModal) {
+    crmChecklistModal.addEventListener("click", (event) => {
+      if (event.target === crmChecklistModal) {
+        closeCrmChecklistModal();
+      }
+    });
+  }
+  if (crmChecklistItemsContainer) {
+    crmChecklistItemsContainer.addEventListener("change", (event) => {
+      const checkbox = event.target.closest(".crm-checklist-checkbox");
+      if (!checkbox || !activeCrmChecklistOrderId) return;
+      toggleCrmChecklistItem(activeCrmChecklistOrderId, checkbox.dataset.crmCheckKey, checkbox.checked);
+    });
+  }
+  if (crmChecklistMarkPackedBtn) {
+    crmChecklistMarkPackedBtn.addEventListener("click", markCrmOrderPackedFromChecklist);
+  }
+}
+
+initCrmFeature();
