@@ -286,6 +286,7 @@ let lastCrmSnapshotDocs = null;
 let editingCrmPhoneOrderId = null;
 let shouldFocusCrmPhoneInput = false;
 let activeCrmChecklistOrderId = null;
+let expandedCrmOrderId = null;
 let editingRecipeId = null;
 let savedRecipesScrollY = 0;
 let recipesCloseTimer = null;
@@ -5189,6 +5190,7 @@ function initFirebaseStorefront() {
       shouldFocusSectionTitleInput = false;
       editingExecutiveKey = null;
       shouldFocusExecutiveInput = false;
+      expandedCrmOrderId = null;
       if (recipeFormModal && !recipeFormModal.hidden) {
         closeRecipeFormModal();
       }
@@ -7684,6 +7686,23 @@ function createCrmTrashSvg() {
   return svg;
 }
 
+function createCrmChevronSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.4");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  poly.setAttribute("points", "6 9 12 15 18 9");
+  svg.append(poly);
+  return svg;
+}
+
 function getActiveCrmFilterPill() {
   if (!crmFilterBar) return null;
   return (
@@ -7813,8 +7832,14 @@ function renderCrmOrders(options = {}) {
   filtered.forEach((order) => {
     const pipelineStage = getCrmOrderPipelineStage(order);
     const isCompleted = pipelineStage === "completed";
-    const card = makeElement("article", `crm-order-card${isCompleted ? " is-completed" : ""}`);
+    const isExpanded = expandedCrmOrderId === order.id;
+    const card = makeElement(
+      "article",
+      `crm-order-card${isCompleted ? " is-completed" : ""}${isExpanded ? " is-expanded" : ""}`
+    );
+    card.dataset.orderId = order.id;
 
+    const cardHeader = makeElement("div", "crm-card-header");
     const cardTop = makeElement("div", "crm-card-top");
     const metaLeft = makeElement("div", "crm-order-meta-left");
     metaLeft.append(
@@ -7836,7 +7861,16 @@ function renderCrmOrders(options = {}) {
       badgeText = "Packing";
     }
     const statusBadge = makeElement("span", `crm-status-badge ${badgeClass}`, badgeText);
-    cardTop.append(metaLeft, statusBadge);
+    const expandBtn = document.createElement("button");
+    expandBtn.type = "button";
+    expandBtn.className = "crm-expand-toggle";
+    expandBtn.setAttribute("aria-expanded", String(isExpanded));
+    expandBtn.setAttribute("aria-label", `${isExpanded ? "Collapse" : "Expand"} order #${order.id}`);
+    expandBtn.append(createCrmChevronSvg());
+
+    const topRight = makeElement("div", "crm-card-top-right");
+    topRight.append(statusBadge, expandBtn);
+    cardTop.append(metaLeft, topRight);
 
     const customerRow = makeElement("div", "crm-customer-row");
     const customerInfo = makeElement("div", "crm-customer-info");
@@ -7898,7 +7932,11 @@ function renderCrmOrders(options = {}) {
     const totalEl = makeElement("div", "crm-order-total", `₹${order.totalAmount}`);
     customerRow.append(customerInfo, totalEl);
 
-    card.append(cardTop, customerRow);
+    cardHeader.append(cardTop, customerRow);
+    card.append(cardHeader);
+
+    const detailsOuter = makeElement("div", "crm-card-details");
+    const detailsInner = makeElement("div", "crm-card-details-inner");
 
     const { addressText, noteText } = resolveCrmOrderAddressAndNote(order);
     if (addressText || noteText) {
@@ -7913,7 +7951,7 @@ function renderCrmOrders(options = {}) {
         noteLine.append(makeElement("strong", "", "Note:"), document.createTextNode(` ${noteText}`));
         summaryBox.append(noteLine);
       }
-      card.append(summaryBox);
+      detailsInner.append(summaryBox);
     }
 
     const stepper = makeElement("div", "crm-stepper");
@@ -7970,7 +8008,9 @@ function renderCrmOrders(options = {}) {
     deleteBtn.append(createCrmTrashSvg(), makeElement("span", "", "Delete"));
 
     footer.append(waBtn, deleteBtn);
-    card.append(stepper, footer);
+    detailsInner.append(stepper, footer);
+    detailsOuter.append(detailsInner);
+    card.append(detailsOuter);
     crmOrdersListContainer.append(card);
   });
 
@@ -8579,7 +8619,32 @@ function initCrmFeature() {
       const deleteBtn = event.target.closest("button[data-crm-delete]");
       if (deleteBtn) {
         deleteCrmOrder(deleteBtn.dataset.crmDelete);
+        return;
       }
+
+      const cardHeader = event.target.closest(".crm-card-header");
+      if (!cardHeader) return;
+      const toggleBtn = event.target.closest(".crm-expand-toggle");
+      if (!toggleBtn && event.target.closest("a, button, input, .crm-inline-phone-editor")) return;
+      const cardEl = cardHeader.closest(".crm-order-card");
+      const targetOrderId = cardEl ? cardEl.dataset.orderId : "";
+      if (!targetOrderId) return;
+
+      if (expandedCrmOrderId === targetOrderId) {
+        expandedCrmOrderId = null;
+        renderCrmOrders({ skipIndicatorMove: true });
+        return;
+      }
+
+      expandedCrmOrderId = targetOrderId;
+      renderCrmOrders({ skipIndicatorMove: true });
+      setTimeout(() => {
+        const newlyExpanded = [...crmOrdersListContainer.querySelectorAll(".crm-order-card")]
+          .find((el) => el.dataset.orderId === targetOrderId);
+        if (newlyExpanded && window.innerWidth <= 768) {
+          newlyExpanded.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 120);
     });
 
     crmOrdersListContainer.addEventListener("keydown", (event) => {

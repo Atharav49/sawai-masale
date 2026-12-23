@@ -4895,8 +4895,9 @@ body.is-owner-mode .site-header {
 }
 .crm-order-card {
   display: grid;
-  gap: 14px;
+  gap: 0;
   padding: 16px 18px;
+  scroll-margin-top: 84px;
   border: 1px solid #e6dfd1;
   border-radius: 18px;
   background: #fbf7ee;
@@ -4906,6 +4907,58 @@ body.is-owner-mode .site-header {
 .crm-order-card.is-completed {
   border-color: #d49b38;
   box-shadow: 0 8px 24px rgba(212, 155, 56, 0.16);
+}
+.crm-card-header {
+  display: grid;
+  gap: 12px;
+  cursor: pointer;
+}
+.crm-card-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.crm-expand-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #dfd5c2;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #17140e;
+  cursor: pointer;
+  transition: transform 0.22s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.crm-expand-toggle:hover,
+.crm-expand-toggle:focus-visible {
+  border-color: #d49b38;
+  background: #f5ebd6;
+}
+.crm-order-card.is-expanded .crm-expand-toggle {
+  transform: rotate(180deg);
+  border-color: #17140e;
+  background: #17140e;
+  color: #f4c542;
+}
+.crm-card-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.crm-order-card.is-expanded .crm-card-details {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.crm-card-details-inner {
+  overflow: hidden;
+  display: grid;
+  gap: 12px;
+}
+.crm-order-card.is-expanded .crm-card-details-inner {
+  padding-top: 14px;
 }
 .crm-card-top {
   display: flex;
