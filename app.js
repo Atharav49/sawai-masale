@@ -279,7 +279,10 @@ let crmDeletedOrderIds = new Set();
 let activeCrmFilter = "all";
 let crmSearchQuery = "";
 let savedCrmScrollY = 0;
-let isCrmSyncingLogs = false;
+let crmUnsubscribe = null;
+let crmOrderPatchesMap = {};
+let legacyShopInfoCrmMap = new Map();
+let lastCrmSnapshotDocs = null;
 let editingCrmPhoneOrderId = null;
 let shouldFocusCrmPhoneInput = false;
 let activeCrmChecklistOrderId = null;
@@ -4335,7 +4338,31 @@ function logWhatsAppOrder(order) {
     totalAmount: orderAmount,
     items: Array.isArray(enrichedOrder.items) ? enrichedOrder.items : [],
     fullItemsText: enrichedOrder.crmItemsSummary || "",
-    summary: enrichedOrder.crmItemsSummary || enrichedOrder.shortItemSummary || ""
+    summary: enrichedOrder.crmItemsSummary || enrichedOrder.shortItemSummary || "",
+    confirmed: false,
+    confirmedAt: null,
+    packed: false,
+    packedAt: null,
+    dispatched: false,
+    dispatchedAt: null,
+    stages: {
+      confirmed: false,
+      confirmedAt: null,
+      packed: false,
+      packedAt: null,
+      dispatched: false,
+      dispatchedAt: null
+    },
+    packedItemChecks: []
+  }).then((docRef) => {
+    if (docRef && docRef.id && enrichedOrder.crmOrderId) {
+      const target = crmOrdersList.find((item) => item.id === enrichedOrder.crmOrderId);
+      if (target) {
+        target.firestoreDocId = docRef.id;
+        target.sourceLogId = docRef.id;
+        persistCrmOrdersLocal();
+      }
+    }
   }).catch((error) => {
     console.warn("Order log write skipped.", error);
   });
@@ -4956,6 +4983,11 @@ function initFirebaseStorefront() {
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
     firebaseAuth = app.auth();
     firestoreDb = app.firestore();
+    if (typeof firestoreDb.enablePersistence === "function") {
+      firestoreDb.enablePersistence({ synchronizeTabs: true }).catch(() => {
+        // Ignore persistence unavailability in private tabs or unsupported browsers
+      });
+    }
   } catch (error) {
     console.error("Failed to initialize Firebase.", error);
     return;
@@ -5122,8 +5154,21 @@ function initFirebaseStorefront() {
           });
           saveCrmDeletedOrderIds();
         }
-        if (Array.isArray(data.crmOrders) && typeof mergeCloudCrmOrders === "function") {
-          mergeCloudCrmOrders(data.crmOrders);
+        if (data.crmOrderPatches && typeof data.crmOrderPatches === "object") {
+          crmOrderPatchesMap = data.crmOrderPatches;
+        }
+        if (Array.isArray(data.crmOrders)) {
+          const nextLegacy = new Map();
+          data.crmOrders.forEach((entry, idx) => {
+            const norm = normalizeCrmOrder(entry, idx);
+            if (!norm) return;
+            if (norm.sourceLogId) nextLegacy.set(norm.sourceLogId, norm);
+            if (norm.id) nextLegacy.set(norm.id, norm);
+          });
+          legacyShopInfoCrmMap = nextLegacy;
+        }
+        if (Array.isArray(lastCrmSnapshotDocs) && typeof rebuildCrmOrdersFromSnapshotDocs === "function") {
+          rebuildCrmOrdersFromSnapshotDocs(lastCrmSnapshotDocs);
         }
       }
     },
@@ -5135,6 +5180,10 @@ function initFirebaseStorefront() {
   firebaseAuth.onAuthStateChanged((user) => {
     isOwnerMode = Boolean(user);
     if (!isOwnerMode) {
+      if (typeof stopCrmRealtimeListener === "function") {
+        stopCrmRealtimeListener();
+      }
+      lastCrmSnapshotDocs = null;
       expandedOwnerSizesBaseId = null;
       reorderingSectionKey = null;
       shouldFocusSectionTitleInput = false;
@@ -5163,8 +5212,8 @@ function initFirebaseStorefront() {
     if (isOwnerMode && ownerAuthModal && ownerAuthModal.open) {
       ownerAuthModal.close();
     }
-    if (isOwnerMode && typeof syncOrdersLogIntoCrm === "function") {
-      void syncOrdersLogIntoCrm();
+    if (isOwnerMode && typeof startCrmRealtimeListener === "function") {
+      startCrmRealtimeListener();
     }
     if (isOwnerMode) {
       try {
@@ -7221,11 +7270,15 @@ function normalizeCrmOrder(raw, fallbackIndex = 0) {
   if (!customerName) return null;
 
   const rawId = String(raw.id || raw.crmOrderId || "").trim();
-  const id = rawId || `SM-${String(1000 + fallbackIndex)}`;
+  const firestoreDocId = String(raw.firestoreDocId || raw.sourceLogId || "").trim();
+  const id = rawId || (firestoreDocId ? `SM-${firestoreDocId.slice(0, 6).toUpperCase()}` : `SM-${String(1000 + fallbackIndex)}`);
   const rawStages = raw.stages && typeof raw.stages === "object" ? raw.stages : {};
-  const confirmed = Boolean(rawStages.confirmed);
-  const packed = confirmed && Boolean(rawStages.packed);
-  const dispatched = packed && Boolean(rawStages.dispatched);
+  const confirmed = raw.confirmed !== undefined ? Boolean(raw.confirmed) : Boolean(rawStages.confirmed);
+  const packed = confirmed && (raw.packed !== undefined ? Boolean(raw.packed) : Boolean(rawStages.packed));
+  const dispatched = packed && (raw.dispatched !== undefined ? Boolean(raw.dispatched) : Boolean(rawStages.dispatched));
+  const confirmedAtVal = raw.confirmedAt !== undefined ? raw.confirmedAt : rawStages.confirmedAt;
+  const packedAtVal = raw.packedAt !== undefined ? raw.packedAt : rawStages.packedAt;
+  const dispatchedAtVal = raw.dispatchedAt !== undefined ? raw.dispatchedAt : rawStages.dispatchedAt;
   const createdAt = Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now();
   const fullItemsText = String(raw.fullItemsText || raw.rawItems || "").trim();
   const itemsSummary = String(raw.itemsSummary || raw.summary || raw.items || "").trim();
@@ -7262,7 +7315,8 @@ function normalizeCrmOrder(raw, fallbackIndex = 0) {
 
   return {
     id,
-    sourceLogId: String(raw.sourceLogId || "").trim(),
+    firestoreDocId,
+    sourceLogId: String(raw.sourceLogId || firestoreDocId || "").trim(),
     source: raw.source === "storefront" ? "storefront" : "manual",
     customerName,
     phone: resolvedPhone,
@@ -7278,11 +7332,11 @@ function normalizeCrmOrder(raw, fallbackIndex = 0) {
     createdAt,
     stages: {
       confirmed,
-      confirmedAt: confirmed ? (normalizeCrmStageTimestamp(rawStages.confirmedAt) || createdAt) : null,
+      confirmedAt: confirmed ? (normalizeCrmStageTimestamp(confirmedAtVal) || createdAt) : null,
       packed,
-      packedAt: packed ? (normalizeCrmStageTimestamp(rawStages.packedAt) || createdAt) : null,
+      packedAt: packed ? (normalizeCrmStageTimestamp(packedAtVal) || createdAt) : null,
       dispatched,
-      dispatchedAt: dispatched ? (normalizeCrmStageTimestamp(rawStages.dispatchedAt) || createdAt) : null
+      dispatchedAt: dispatched ? (normalizeCrmStageTimestamp(dispatchedAtVal) || createdAt) : null
     }
   };
 }
@@ -7340,59 +7394,73 @@ function persistCrmOrdersLocal() {
   }
 }
 
-async function persistCrmOrdersToFirestore() {
-  if (!isOwnerMode || !firestoreDb) return;
+async function updateCrmOrderFieldsInFirestore(order, fields) {
+  if (!isOwnerMode || !firestoreDb || !order || !fields || typeof fields !== "object") return;
+  const docId = String(order.firestoreDocId || order.sourceLogId || "").trim();
+  if (!docId) return;
+
   try {
-    await firestoreDb
-      .collection("settings")
-      .doc("shopInfo")
-      .set(
-        {
-          crmOrders: crmOrdersList,
-          crmDeletedOrderIds: [...crmDeletedOrderIds]
-        },
-        { merge: true }
-      );
+    await firestoreDb.collection("orders_log").doc(docId).set(fields, { merge: true });
   } catch (error) {
-    console.error("Failed to sync CRM orders to Firestore.", error);
+    if (error && error.code === "permission-denied") {
+      try {
+        await firestoreDb
+          .collection("settings")
+          .doc("shopInfo")
+          .set(
+            {
+              crmOrderPatches: {
+                [docId]: {
+                  ...fields,
+                  updatedAt: Date.now()
+                }
+              }
+            },
+            { merge: true }
+          );
+        return;
+      } catch (fallbackError) {
+        console.error("Failed fallback per-order CRM sync.", fallbackError);
+      }
+    } else {
+      console.error("Failed to update CRM order document in Firestore.", error);
+    }
     showStoreToast("Saved locally. Cloud CRM sync failed.");
   }
 }
 
-function mergeCloudCrmOrders(cloudArray) {
-  if (!Array.isArray(cloudArray)) return;
-  const byId = new Map();
-  crmOrdersList.forEach((order) => {
-    if (!crmDeletedOrderIds.has(order.id) && !(order.sourceLogId && crmDeletedOrderIds.has(order.sourceLogId))) {
-      byId.set(order.id, order);
-    }
-  });
-  cloudArray.forEach((raw, idx) => {
-    const normalized = normalizeCrmOrder(raw, idx);
-    if (!normalized) return;
-    if (crmDeletedOrderIds.has(normalized.id)) return;
-    if (normalized.sourceLogId && crmDeletedOrderIds.has(normalized.sourceLogId)) return;
-    const existing = byId.get(normalized.id);
-    if (!existing) {
-      byId.set(normalized.id, normalized);
-      return;
-    }
-    const existingWeight = Number(existing.stages.confirmed) + Number(existing.stages.packed) + Number(existing.stages.dispatched);
-    const cloudWeight = Number(normalized.stages.confirmed) + Number(normalized.stages.packed) + Number(normalized.stages.dispatched);
-    const mergedChecks = existing.packedItemChecks.length >= normalized.packedItemChecks.length
-      ? existing.packedItemChecks
-      : normalized.packedItemChecks;
-    const mergedItems = normalized.items.length > 0 ? normalized.items : existing.items;
-    if (cloudWeight >= existingWeight) {
-      byId.set(normalized.id, { ...normalized, items: mergedItems, packedItemChecks: mergedChecks });
+async function deleteCrmOrderFromFirestore(order) {
+  if (!isOwnerMode || !firestoreDb || !order) return;
+  const docId = String(order.firestoreDocId || order.sourceLogId || "").trim();
+  if (!docId) return;
+
+  try {
+    await firestoreDb.collection("orders_log").doc(docId).delete();
+  } catch (error) {
+    if (error && error.code === "permission-denied") {
+      try {
+        await firestoreDb
+          .collection("settings")
+          .doc("shopInfo")
+          .set(
+            {
+              crmOrderPatches: {
+                [docId]: {
+                  deleted: true,
+                  updatedAt: Date.now()
+                }
+              }
+            },
+            { merge: true }
+          );
+        return;
+      } catch (fallbackError) {
+        console.error("Failed fallback CRM order deletion.", fallbackError);
+      }
     } else {
-      byId.set(normalized.id, { ...existing, items: mergedItems, packedItemChecks: mergedChecks });
+      console.error("Failed to delete CRM order document from Firestore.", error);
     }
-  });
-  crmOrdersList = [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
-  persistCrmOrdersLocal();
-  if (crmOverlay && !crmOverlay.hidden) {
-    renderCrmOrders();
+    showStoreToast("Deleted locally. Cloud CRM delete failed.");
   }
 }
 
@@ -7437,119 +7505,91 @@ function addStorefrontOrderToCrm(order) {
   if (!normalized) return;
   crmOrdersList.unshift(normalized);
   persistCrmOrdersLocal();
-  if (isOwnerMode && firestoreDb) {
-    void persistCrmOrdersToFirestore();
-  }
   if (crmOverlay && !crmOverlay.hidden) {
     renderCrmOrders();
   }
 }
 
-async function syncOrdersLogIntoCrm() {
-  if (!isOwnerMode || !firestoreDb || isCrmSyncingLogs) return;
-  isCrmSyncingLogs = true;
-  try {
-    const snap = await firestoreDb
-      .collection("orders_log")
-      .orderBy("createdAt", "desc")
-      .limit(100)
-      .get();
+function rebuildCrmOrdersFromSnapshotDocs(docs) {
+  if (!Array.isArray(docs)) return;
+  const nextList = [];
 
-    const byLogId = new Map();
-    const byOrderId = new Map();
-    crmOrdersList.forEach((item) => {
-      if (item.sourceLogId) byLogId.set(item.sourceLogId, item);
-      if (item.id) byOrderId.set(item.id, item);
-    });
-    let importedCount = 0;
-    let backfilledCount = 0;
+  docs.forEach((doc, idx) => {
+    const logId = doc.id;
+    const data = doc.data() || {};
+    const crmId = String(data.crmOrderId || "").trim() || `SM-${logId.slice(0, 6).toUpperCase()}`;
+    const patch = crmOrderPatchesMap[logId] || crmOrderPatchesMap[crmId] || null;
+    if (data.deleted === true || (patch && patch.deleted === true)) return;
+    if (crmDeletedOrderIds.has(logId) || crmDeletedOrderIds.has(crmId)) return;
 
-    snap.forEach((doc) => {
-      const logId = doc.id;
-      const data = doc.data() || {};
-      const crmId = String(data.crmOrderId || "").trim() || `SM-${logId.slice(0, 6).toUpperCase()}`;
-      if (crmDeletedOrderIds.has(logId) || crmDeletedOrderIds.has(crmId)) return;
+    const mergedRaw = {
+      ...data,
+      ...(patch || {}),
+      id: crmId,
+      firestoreDocId: logId,
+      sourceLogId: logId,
+      source: "storefront",
+      itemsSummary: data.summary || data.itemsSummary || "",
+      fullItemsText: String(data.fullItemsText || data.rawItems || "").trim()
+    };
 
-      const importedPhone = resolveCrmOrderPhone({
-        phone: data.phone,
-        customerPhone: data.customerPhone,
-        mobile: data.mobile,
-        contact: data.contact,
-        mobileNumber: data.mobileNumber,
-        address: data.address,
-        notes: data.notes,
-        rawMessage: data.rawMessage,
-        summary: data.summary
-      });
+    const hasDocOrPatchStages =
+      data.confirmed !== undefined ||
+      data.packed !== undefined ||
+      data.dispatched !== undefined ||
+      (data.stages && (data.stages.confirmed || data.stages.packed || data.stages.dispatched)) ||
+      (patch && (patch.confirmed !== undefined || patch.packed !== undefined || patch.dispatched !== undefined || patch.stages));
 
-      const sourceArrays = [data.items, data.cartItems, data.products, data.lineItems];
-      const matchedItemsArr = sourceArrays.find((arr) => Array.isArray(arr) && arr.length > 0) || [];
-      const importedFullText = String(data.fullItemsText || data.rawItems || "").trim();
-
-      const existing = byLogId.get(logId) || byOrderId.get(crmId);
-      if (existing) {
-        if (!existing.phone && importedPhone) {
-          existing.phone = importedPhone;
-          backfilledCount += 1;
+    if (!hasDocOrPatchStages) {
+      const legacy = legacyShopInfoCrmMap.get(logId) || legacyShopInfoCrmMap.get(crmId);
+      if (legacy) {
+        mergedRaw.stages = legacy.stages;
+        if ((!Array.isArray(mergedRaw.packedItemChecks) || mergedRaw.packedItemChecks.length === 0) && legacy.packedItemChecks.length > 0) {
+          mergedRaw.packedItemChecks = legacy.packedItemChecks;
         }
-        if ((!Array.isArray(existing.items) || existing.items.length === 0) && matchedItemsArr.length > 0) {
-          const temp = normalizeCrmOrder({ ...existing, items: matchedItemsArr });
-          if (temp && temp.items.length > 0) {
-            existing.items = temp.items;
-            backfilledCount += 1;
-          }
+        if (!mergedRaw.phone && !mergedRaw.customerPhone && legacy.phone) {
+          mergedRaw.phone = legacy.phone;
         }
-        if (!existing.fullItemsText && importedFullText) {
-          existing.fullItemsText = importedFullText;
-          backfilledCount += 1;
-        }
-        return;
-      }
-
-      const imported = normalizeCrmOrder({
-        id: crmId,
-        sourceLogId: logId,
-        source: "storefront",
-        customerName: data.customerName || "Customer",
-        phone: importedPhone,
-        items: matchedItemsArr,
-        fullItemsText: importedFullText,
-        itemsSummary: data.summary || "",
-        itemCount: Number(data.itemCount) || 0,
-        totalAmount: Number(data.totalAmount) || 0,
-        address: data.address || "",
-        notes: data.notes || "",
-        rawMessage: data.rawMessage || "",
-        createdAt: Number(data.createdAt) || Date.now(),
-        stages: {
-          confirmed: false,
-          confirmedAt: null,
-          packed: false,
-          packedAt: null,
-          dispatched: false,
-          dispatchedAt: null
-        }
-      });
-      if (imported) {
-        crmOrdersList.push(imported);
-        byLogId.set(logId, imported);
-        byOrderId.set(crmId, imported);
-        importedCount += 1;
-      }
-    });
-
-    if (importedCount > 0 || backfilledCount > 0) {
-      persistCrmOrdersLocal();
-      await persistCrmOrdersToFirestore();
-      if (crmOverlay && !crmOverlay.hidden) {
-        renderCrmOrders();
       }
     }
-  } catch (error) {
-    console.warn("Could not sync storefront orders_log into CRM.", error);
-  } finally {
-    isCrmSyncingLogs = false;
+
+    const normalized = normalizeCrmOrder(mergedRaw, idx);
+    if (normalized) {
+      nextList.push(normalized);
+    }
+  });
+
+  crmOrdersList = nextList.sort((a, b) => b.createdAt - a.createdAt);
+  persistCrmOrdersLocal();
+  renderCrmOrders();
+  if (typeof syncOpenCrmChecklistModalLive === "function") {
+    syncOpenCrmChecklistModalLive();
   }
+}
+
+function stopCrmRealtimeListener() {
+  if (typeof crmUnsubscribe === "function") {
+    crmUnsubscribe();
+    crmUnsubscribe = null;
+  }
+}
+
+function startCrmRealtimeListener() {
+  if (!isOwnerMode || !firestoreDb) return;
+  stopCrmRealtimeListener();
+  crmUnsubscribe = firestoreDb
+    .collection("orders_log")
+    .orderBy("createdAt", "desc")
+    .limit(100)
+    .onSnapshot(
+      (snapshot) => {
+        lastCrmSnapshotDocs = snapshot.docs;
+        rebuildCrmOrdersFromSnapshotDocs(snapshot.docs);
+      },
+      (error) => {
+        console.warn("Firestore CRM real-time listener fell back to cached orders.", error);
+      }
+    );
 }
 
 function getCrmOrderPipelineStage(order) {
@@ -7933,6 +7973,7 @@ function toggleCrmOrderStage(orderId, stageKey) {
   const now = Date.now();
   let stageActivated = false;
 
+  let stageFields = {};
   if (stageKey === "confirmed") {
     const next = !order.stages.confirmed;
     order.stages.confirmed = next;
@@ -7944,6 +7985,15 @@ function toggleCrmOrderStage(orderId, stageKey) {
       order.stages.dispatched = false;
       order.stages.dispatchedAt = null;
     }
+    stageFields = {
+      confirmed: order.stages.confirmed,
+      confirmedAt: order.stages.confirmedAt,
+      packed: order.stages.packed,
+      packedAt: order.stages.packedAt,
+      dispatched: order.stages.dispatched,
+      dispatchedAt: order.stages.dispatchedAt,
+      stages: { ...order.stages }
+    };
   } else if (stageKey === "packed") {
     if (!order.stages.confirmed) return;
     const next = !order.stages.packed;
@@ -7954,17 +8004,29 @@ function toggleCrmOrderStage(orderId, stageKey) {
       order.stages.dispatched = false;
       order.stages.dispatchedAt = null;
     }
+    stageFields = {
+      packed: order.stages.packed,
+      packedAt: order.stages.packedAt,
+      dispatched: order.stages.dispatched,
+      dispatchedAt: order.stages.dispatchedAt,
+      stages: { ...order.stages }
+    };
   } else if (stageKey === "dispatched") {
     if (!order.stages.packed) return;
     const next = !order.stages.dispatched;
     order.stages.dispatched = next;
     order.stages.dispatchedAt = next ? now : null;
     stageActivated = next;
+    stageFields = {
+      dispatched: order.stages.dispatched,
+      dispatchedAt: order.stages.dispatchedAt,
+      stages: { ...order.stages }
+    };
   }
 
   persistCrmOrdersLocal();
   renderCrmOrders();
-  void persistCrmOrdersToFirestore();
+  void updateCrmOrderFieldsInFirestore(order, stageFields);
 
   if (stageActivated && (stageKey === "confirmed" || stageKey === "dispatched")) {
     sendCrmStageWhatsApp(order, stageKey);
@@ -7995,7 +8057,10 @@ function saveCrmOrderPhone(orderId, rawInput, { showToast = true } = {}) {
   shouldFocusCrmPhoneInput = false;
   persistCrmOrdersLocal();
   renderCrmOrders();
-  void persistCrmOrdersToFirestore();
+  void updateCrmOrderFieldsInFirestore(order, {
+    phone: order.phone,
+    customerPhone: order.phone
+  });
   if (showToast) {
     showStoreToast("Phone number saved", { checkIcon: true });
   }
@@ -8008,7 +8073,10 @@ function sendCrmStageWhatsApp(order, stage) {
   if (resolvedPhone && order.phone !== resolvedPhone) {
     order.phone = resolvedPhone;
     persistCrmOrdersLocal();
-    void persistCrmOrdersToFirestore();
+    void updateCrmOrderFieldsInFirestore(order, {
+      phone: resolvedPhone,
+      customerPhone: resolvedPhone
+    });
   }
 
   if (!resolvedPhone) {
@@ -8065,7 +8133,7 @@ function deleteCrmOrder(orderId) {
   crmOrdersList = crmOrdersList.filter((item) => item.id !== orderId);
   persistCrmOrdersLocal();
   renderCrmOrders();
-  void persistCrmOrdersToFirestore();
+  void deleteCrmOrderFromFirestore(target);
   showStoreToast("Order deleted", { checkIcon: true });
 }
 
@@ -8082,7 +8150,9 @@ function openCrmOverlay() {
   document.body.style.overflow = "hidden";
   renderCrmOrders();
   requestAnimationFrame(() => moveCrmFilterIndicator(getActiveCrmFilterPill(), true));
-  void syncOrdersLogIntoCrm();
+  if (!crmUnsubscribe) {
+    startCrmRealtimeListener();
+  }
 }
 
 function closeCrmOverlay() {
@@ -8300,6 +8370,30 @@ function openCrmChecklistModal(orderId) {
   }
 }
 
+function syncOpenCrmChecklistModalLive() {
+  if (!crmChecklistModal || crmChecklistModal.hidden || !activeCrmChecklistOrderId) return;
+  const order = crmOrdersList.find((item) => item.id === activeCrmChecklistOrderId);
+  if (!order) {
+    closeCrmChecklistModal();
+    return;
+  }
+
+  const { items: checklistItems } = getCrmOrderChecklistData(order);
+  const checkedSet = new Set(Array.isArray(order.packedItemChecks) ? order.packedItemChecks : []);
+  if (crmChecklistItemsContainer) {
+    crmChecklistItemsContainer.querySelectorAll(".crm-checklist-row").forEach((row) => {
+      const key = String(row.dataset.crmCheckKey || "");
+      const isChecked = checkedSet.has(key);
+      row.classList.toggle("is-checked", isChecked);
+      const cb = row.querySelector(".crm-checklist-checkbox");
+      if (cb) {
+        cb.checked = isChecked;
+      }
+    });
+  }
+  syncCrmChecklistProgress(order, checklistItems);
+}
+
 function closeCrmChecklistModal() {
   if (!crmChecklistModal || crmChecklistModal.hidden) return;
   crmChecklistModal.hidden = true;
@@ -8329,7 +8423,9 @@ function toggleCrmChecklistItem(orderId, itemKey, isChecked) {
   }
   syncCrmChecklistProgress(order, checklistItems);
   persistCrmOrdersLocal();
-  void persistCrmOrdersToFirestore();
+  void updateCrmOrderFieldsInFirestore(order, {
+    packedItemChecks: [...order.packedItemChecks]
+  });
 }
 
 function markCrmOrderPackedFromChecklist() {
@@ -8350,7 +8446,13 @@ function markCrmOrderPackedFromChecklist() {
     order.stages.packedAt = now;
     persistCrmOrdersLocal();
     renderCrmOrders();
-    void persistCrmOrdersToFirestore();
+    void updateCrmOrderFieldsInFirestore(order, {
+      confirmed: order.stages.confirmed,
+      confirmedAt: order.stages.confirmedAt,
+      packed: order.stages.packed,
+      packedAt: order.stages.packedAt,
+      stages: { ...order.stages }
+    });
     showStoreToast("Order marked packed", { checkIcon: true });
   }
 
