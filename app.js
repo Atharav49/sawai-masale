@@ -7567,6 +7567,18 @@ function rebuildCrmOrdersFromSnapshotDocs(docs) {
   }
 }
 
+function setCrmSyncStatus(isLive) {
+  const badge = document.getElementById("crm-sync-status");
+  if (!badge) return;
+  const textEl = badge.querySelector(".crm-sync-text");
+  const live = Boolean(isLive);
+  badge.classList.toggle("is-live", live);
+  badge.classList.toggle("is-offline", !live);
+  if (textEl) {
+    textEl.textContent = live ? "Live" : "Offline";
+  }
+}
+
 function stopCrmRealtimeListener() {
   if (typeof crmUnsubscribe === "function") {
     crmUnsubscribe();
@@ -7583,10 +7595,12 @@ function startCrmRealtimeListener() {
     .limit(100)
     .onSnapshot(
       (snapshot) => {
+        setCrmSyncStatus(navigator.onLine !== false);
         lastCrmSnapshotDocs = snapshot.docs;
         rebuildCrmOrdersFromSnapshotDocs(snapshot.docs);
       },
       (error) => {
+        setCrmSyncStatus(false);
         console.warn("Firestore CRM real-time listener fell back to cached orders.", error);
       }
     );
@@ -8460,6 +8474,10 @@ function markCrmOrderPackedFromChecklist() {
 }
 
 function initCrmFeature() {
+  setCrmSyncStatus(navigator.onLine !== false);
+  window.addEventListener("online", () => setCrmSyncStatus(true));
+  window.addEventListener("offline", () => setCrmSyncStatus(false));
+
   if (ownerCrmBtn) {
     ownerCrmBtn.addEventListener("click", openCrmOverlay);
   }
