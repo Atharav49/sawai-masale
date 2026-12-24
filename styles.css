@@ -130,15 +130,18 @@ button, input { font: inherit; }
   position: relative;
   width: 100%;
   display: none;
+  background: #17140e;
 }
 .hero-slide.is-active {
   display: block;
+  visibility: visible;
 }
 .hero-slide-bg {
   width: 100%;
   height: auto;
   object-fit: contain;
   display: block;
+  background: #17140e;
 }
 .hero-hotspot {
   position: absolute;
