@@ -3441,10 +3441,8 @@ if (headerSearchButton && menuSearchInput) {
 function setupHeroCarousel() {
   if (!heroSection) return;
   const slides = Array.from(heroSection.querySelectorAll(".hero-slide"));
-  const dots = Array.from(heroSection.querySelectorAll(".hero-dot"));
   const prevButton = heroSection.querySelector("#hero-prev");
   const nextButton = heroSection.querySelector("#hero-next");
-  const counter = heroSection.querySelector("#hero-counter");
   if (slides.length === 0) return;
 
   let currentIndex = 0;
@@ -3458,14 +3456,6 @@ function setupHeroCarousel() {
       slide.classList.toggle("is-active", isActive);
       slide.setAttribute("aria-hidden", String(!isActive));
     });
-    dots.forEach((dot, i) => {
-      const isActive = i === currentIndex;
-      dot.classList.toggle("is-active", isActive);
-      dot.setAttribute("aria-current", String(isActive));
-    });
-    if (counter) {
-      counter.textContent = `${String(currentIndex + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
-    }
   }
 
   function startAutoPlay() {
@@ -3495,16 +3485,6 @@ function setupHeroCarousel() {
       startAutoPlay();
     });
   }
-
-  dots.forEach((dot) => {
-    dot.addEventListener("click", () => {
-      const targetIndex = Number(dot.dataset.slide);
-      if (!Number.isNaN(targetIndex)) {
-        showSlide(targetIndex);
-        startAutoPlay();
-      }
-    });
-  });
 
   heroSection.addEventListener("mouseenter", stopAutoPlay);
   heroSection.addEventListener("mouseleave", startAutoPlay);
