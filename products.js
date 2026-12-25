@@ -339,7 +339,7 @@ const mrpCatalogEntries = [
     baseId: "kolhapuri-anda-rassa",
     brand: "Sawai",
     name: "सवाई कोल्हापूरी अंडा रस्सा मसाला",
-    englishName: "Sawai Kolhapuri Andda Rassa Masala",
+    englishName: "Sawai Kolhapuri Anda Rassa Masala",
     category: "special",
     image: "assets/products/kolhapuri-anda-rassa-masala.jpg",
     available: true,

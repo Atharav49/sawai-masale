@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="mr">
+<html lang="mr" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#190c06">
+  <meta name="theme-color" content="#17140e">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,6 +12,19 @@
   <link rel="apple-touch-icon" href="assets/sawai-logo.png">
   <meta name="description" content="सवाई मसाले — महाराष्ट्राच्या अस्सल चवींचे मसाले, चटण्या, लोणची आणि इतर उत्पादने.">
   <title>सवाई मसाले | चव उभ्या महाराष्ट्राची</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("sawai_theme");
+        var theme = saved === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#f8f3ea" : "#17140e");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Marathi&display=swap" rel="stylesheet">
@@ -43,6 +56,11 @@
       <span><strong>सवाई मसाले</strong><small>SAWAI MASALE</small></span>
     </a>
     <div class="header-actions">
+      <button class="header-theme-button" id="theme-toggle-btn" type="button" aria-pressed="false" aria-label="Active theme: Dark. Switch to Light theme" title="Toggle Dark / Light theme">
+        <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span class="header-theme-label" id="theme-toggle-label">Dark</span>
+      </button>
       <button class="header-share-button share-store-trigger" id="header-share-btn" type="button" aria-label="Share Sawai Masale store link" title="Share Store Link">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
       </button>
@@ -83,19 +101,20 @@
 
       <button class="hero-arrow hero-arrow-prev" id="hero-prev" type="button" aria-label="Previous banner">‹</button>
       <button class="hero-arrow hero-arrow-next" id="hero-next" type="button" aria-label="Next banner">›</button>
+      <a href="#products" class="hero-cta-btn" id="hero-explore-btn">मसाले पहा / Explore Menu ↓</a>
     </section>
 
     <section class="menu-section section-wrap" id="menu">
       <span id="products" class="scroll-anchor" aria-hidden="true"></span>
       <div class="shop-notes-card" id="shop-notes-card">
         <div class="shop-notes-header">
-          <span class="shop-notes-badge"> ~Shop Note~</span>
+          <span class="shop-notes-badge">~Shop Note~</span>
           <button type="button" id="owner-edit-note-inline-btn" class="owner-inline-note-btn" hidden>
             ✏️ Edit
           </button>
         </div>
         <p class="shop-notes-text" id="shop-notes-text">
-          Fresh masale, pickles &amp; papad available. Contact on WhatsApp for bulk orders.
+          Fresh masale, pickles &amp; papad ready daily. Order via WhatsApp or visit our Tulshibaug outlet!
         </p>
       </div>
       <div class="section-heading">
@@ -103,6 +122,7 @@
           <p class="eyebrow"><span></span> चवदार निवड</p>
           <h2>आमचा <em>मेनू</em></h2>
         </div>
+        <button class="section-recipes-btn recipes-trigger-btn" id="menu-recipes-btn" type="button">पाककृती / Recipes</button>
       </div>
 
       <div class="menu-tools">
@@ -141,11 +161,10 @@
           <p class="eyebrow"><span></span> परंपरेचा स्वाद</p>
           <h2>सवाई — <em>चव उभ्या महाराष्ट्राची</em></h2>
           <p class="about-copy">महाराष्ट्राच्या विविध भागांतील अस्सल चवींचे मसाले, घरगुती चटण्या, लोणची आणि निवडक खाद्यपदार्थ — सवाईच्या मेनूमध्ये तुमच्या स्वयंपाकासाठी अनेक चवदार पर्याय आहेत.</p>
-          <p class="about-note">दुकानाची अधिक माहिती लवकरच येथे जोडली जाईल.</p>
         </div>
         <div class="about-aside">
-          <div class="about-stats"><strong>७५</strong><span>वर्षांची परंपरा<br><small>(पॅम्फ्लेटमधील माहितीनुसार)</small></span></div>
-          <button class="recipes-launch-btn" id="open-recipes-btn" type="button">पाककृती / Recipes</button>
+          <div class="about-stats"><strong>७५</strong><span>वर्षांची परंपरा</span></div>
+          <button class="recipes-launch-btn recipes-trigger-btn" id="open-recipes-btn" type="button">पाककृती / Recipes</button>
         </div>
       </div>
     </section>
@@ -415,22 +434,98 @@
     </div>
   </dialog>
 
+  <dialog class="shop-dialog feedback-modal-card" id="feedback-dialog" aria-labelledby="feedback-modal-title">
+    <div class="feedback-modal-hero">
+      <div class="feedback-modal-hero-top">
+        <span class="feedback-modal-pill">सवाई मसाले • Customer Voice</span>
+        <button class="dialog-close feedback-modal-close" type="button" data-close-dialog="feedback-dialog" aria-label="Close feedback dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbf7ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <h2 class="feedback-modal-title" id="feedback-modal-title">अभिप्राय / <em>Feedback</em></h2>
+      <p class="feedback-modal-subtitle">तुमचा अनुभव आम्हाला अधिक उत्तम सेवा देण्यास मदत करतो.</p>
+    </div>
+    <form class="feedback-modal-form" id="feedback-form">
+      <div class="feedback-field">
+        <div class="feedback-rating-header">
+          <label id="feedback-rating-label">तुमचे रेटिंग • Rating</label>
+          <span class="feedback-rating-status" id="feedback-rating-status">5 / 5 • उत्कृष्ट</span>
+        </div>
+        <div class="feedback-star-row" id="feedback-star-row" role="group" aria-labelledby="feedback-rating-label">
+          <button type="button" class="feedback-star-btn is-active" data-rating="1" aria-pressed="true" aria-label="1 star">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="feedback-star-btn is-active" data-rating="2" aria-pressed="true" aria-label="2 stars">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="feedback-star-btn is-active" data-rating="3" aria-pressed="true" aria-label="3 stars">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="feedback-star-btn is-active" data-rating="4" aria-pressed="true" aria-label="4 stars">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="feedback-star-btn is-active" data-rating="5" aria-pressed="true" aria-label="5 stars">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <label class="feedback-field" for="feedback-brand-select">
+        <span>ब्रँड / उत्पादन • Brand or Product (Optional)</span>
+        <select id="feedback-brand-select" name="brand">
+          <option value="Sawai Masale" selected>Sawai Masale</option>
+        </select>
+      </label>
+
+      <label class="feedback-field" for="feedback-comment-input">
+        <span>तुमचा अभिप्राय • Short Comment</span>
+        <textarea id="feedback-comment-input" name="comment" rows="3" maxlength="400" placeholder="मसाल्यांची चव, सुगंध किंवा पॅकिंगबद्दल तुमचा अनुभव लिहा..."></textarea>
+      </label>
+
+      <p class="feedback-submit-status" id="feedback-submit-status" role="status" aria-live="polite" hidden></p>
+
+      <div class="feedback-modal-actions">
+        <button type="submit" class="feedback-gold-submit" id="feedback-submit-btn">अभिप्राय पाठवा / Submit Feedback</button>
+        <a id="feedback-google-review-link" class="feedback-google-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Leave a Google Review ↗</a>
+      </div>
+    </form>
+  </dialog>
+
   <footer class="site-footer">
     <a class="brand footer-brand" href="#home">
       <img src="assets/sawai-logo.png" alt="Gold coin emblem for Sawai Masale on a dark background, featuring the Marathi text सवाई मसाले and - परंपरा ७५ वर्षांची -" width="42" height="42">
       <span><strong>सवाई मसाले</strong><small>चव उभ्या महाराष्ट्राची</small></span>
     </a>
     <div class="footer-contact-row">
-      <a href="tel:+918799914640" class="footer-phone-link" data-shop-phone aria-label="Call Sawai Masale Tulshibaug">☎️ +91 87999 14640</a>
+      <button type="button" class="footer-feedback-btn" id="footer-feedback-btn" aria-haspopup="dialog" aria-controls="feedback-dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7.5 13.1 9.7 15.5 10 13.7 11.7 14.2 14.1 12 12.9 9.8 14.1 10.3 11.7 8.5 10 10.9 9.7z"/></svg>
+        <span>अभिप्राय / Feedback</span>
+      </button>
     </div>
+    <nav class="footer-quick-links" aria-label="Footer quick links">
+      <a href="#products">मेनू</a>
+      <span class="footer-link-sep" aria-hidden="true">•</span>
+      <button type="button" class="footer-quick-link-btn" id="footer-recipes-btn">पाककृती</button>
+      <span class="footer-link-sep" aria-hidden="true">•</span>
+      <a href="#home">वर जा ↑</a>
+    </nav>
+    <p class="footer-credit">तुळशीबाग, पुणे • © Sawai Masale</p>
   </footer>
-  <button class="floating-cart-button" id="floating-cart-button" type="button" aria-label="Open cart, 0 packets" aria-haspopup="dialog" aria-controls="cart-dialog">
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
-    <span class="cart-count" id="floating-cart-count">0</span>
-  </button>
+  <div class="mobile-cart-bar" id="mobile-cart-bar" hidden>
+    <button type="button" class="mobile-cart-bar-btn" id="mobile-cart-bar-btn" aria-haspopup="dialog" aria-controls="cart-dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
+      <span id="mobile-cart-bar-label">View Cart (0 items)</span>
+    </button>
+  </div>
   <nav class="mobile-contact-bar" aria-label="Quick contact">
-    <a href="#" data-shop-phone>☎ Call</a>
-    <a href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+    <a class="mobile-bar-call" href="#" data-shop-phone>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z"/></svg>
+      <span>Call</span>
+    </a>
+    <a class="mobile-bar-whatsapp" href="#" data-shop-whatsapp target="_blank" rel="noopener noreferrer">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.34.14 11.91c0 2.1.55 4.15 1.6 5.95L0 24l6.33-1.66a11.9 11.9 0 0 0 5.73 1.46h.01c6.57 0 11.91-5.34 11.91-11.91 0-3.18-1.24-6.17-3.46-8.41Zm-8.46 18.3h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.76.98 1-3.66-.24-.38a9.87 9.87 0 0 1-1.51-5.22c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.87-9.86 9.87Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z"/></svg>
+      <span>WhatsApp</span>
+    </a>
   </nav>
   <div class="checkout-stage-overlay parcel-pack-stage" id="parcel-pack-stage" hidden aria-hidden="true">
     <div class="parcel-flying-layer" id="parcel-flying-layer"></div>
@@ -968,27 +1063,46 @@
     </header>
 
     <div class="crm-body">
-      <div class="crm-tools">
-        <div class="crm-search">
-          <svg class="crm-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="crm-search-input" type="search" aria-label="Search orders by customer name, phone, or Order ID" placeholder="Search customer name, phone, or Order ID..." autocomplete="off">
-          <button type="button" class="crm-search-clear" id="crm-search-clear" aria-label="Clear order search" hidden>
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-
-        <div class="crm-filter-bar" id="crm-filter-bar" role="group" aria-label="Filter orders by pipeline stage">
-          <span class="crm-filter-indicator" id="crm-filter-indicator" aria-hidden="true"></span>
-          <button type="button" class="crm-filter-pill is-active" data-crm-filter="all" aria-pressed="true">All (0)</button>
-          <button type="button" class="crm-filter-pill" data-crm-filter="to-confirm" aria-pressed="false">To Confirm (0)</button>
-          <button type="button" class="crm-filter-pill" data-crm-filter="packing" aria-pressed="false">Packing (0)</button>
-          <button type="button" class="crm-filter-pill" data-crm-filter="dispatch" aria-pressed="false">Dispatch (0)</button>
-          <button type="button" class="crm-filter-pill" data-crm-filter="completed" aria-pressed="false">Completed (0)</button>
-        </div>
+      <div class="crm-section-tabs" id="crm-section-tabs" role="tablist" aria-label="CRM sections">
+        <button type="button" class="crm-section-tab is-active" data-crm-tab="orders" role="tab" aria-selected="true">Orders</button>
+        <button type="button" class="crm-section-tab" data-crm-tab="feedback" role="tab" aria-selected="false">Customer Feedback / अभिप्राय</button>
       </div>
 
-      <div class="crm-orders-list" id="crm-orders-list"></div>
-      <p class="crm-empty-msg" id="crm-empty-msg" hidden>No orders yet.</p>
+      <div id="crm-orders-pane">
+        <div class="crm-tools">
+          <div class="crm-search">
+            <svg class="crm-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="crm-search-input" type="search" aria-label="Search orders by customer name, phone, or Order ID" placeholder="Search customer name, phone, or Order ID..." autocomplete="off">
+            <button type="button" class="crm-search-clear" id="crm-search-clear" aria-label="Clear order search" hidden>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="crm-filter-bar" id="crm-filter-bar" role="group" aria-label="Filter orders by pipeline stage">
+            <span class="crm-filter-indicator" id="crm-filter-indicator" aria-hidden="true"></span>
+            <button type="button" class="crm-filter-pill is-active" data-crm-filter="all" aria-pressed="true">All (0)</button>
+            <button type="button" class="crm-filter-pill" data-crm-filter="to-confirm" aria-pressed="false">To Confirm (0)</button>
+            <button type="button" class="crm-filter-pill" data-crm-filter="packing" aria-pressed="false">Packing (0)</button>
+            <button type="button" class="crm-filter-pill" data-crm-filter="dispatch" aria-pressed="false">Dispatch (0)</button>
+            <button type="button" class="crm-filter-pill" data-crm-filter="completed" aria-pressed="false">Completed (0)</button>
+          </div>
+        </div>
+
+        <div class="crm-orders-list" id="crm-orders-list"></div>
+        <p class="crm-empty-msg" id="crm-empty-msg" hidden>No orders yet.</p>
+      </div>
+
+      <div id="crm-feedback-pane" hidden>
+        <div class="crm-feedback-header">
+          <div class="crm-feedback-summary" id="crm-feedback-summary">0 submissions</div>
+          <div class="crm-feedback-filters" role="group" aria-label="Filter customer feedback">
+            <button type="button" class="crm-feedback-filter-btn is-active" data-feedback-filter="all">All</button>
+            <button type="button" class="crm-feedback-filter-btn" data-feedback-filter="unread">Unread</button>
+          </div>
+        </div>
+        <div class="crm-feedback-list" id="crm-feedback-list"></div>
+        <p class="crm-empty-msg" id="crm-feedback-empty-msg" hidden>No customer feedback received yet.</p>
+      </div>
     </div>
   </section>
 
@@ -1027,6 +1141,26 @@
         <button type="button" class="crm-cancel-btn" id="crm-checklist-footer-close">Close</button>
         <button type="button" class="crm-checklist-pack-btn" id="crm-checklist-mark-packed-btn">Mark Order Packed</button>
       </div>
+    </div>
+  </div>
+
+  <div class="crm-modal-backdrop" id="crm-pin-modal" role="dialog" aria-modal="true" aria-labelledby="crm-pin-title" hidden>
+    <div class="crm-modal-card crm-pin-card">
+      <div class="crm-pin-header">
+        <span class="crm-pin-header-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </span>
+        <h3 class="crm-pin-title" id="crm-pin-title">Order Locked • Enter PIN</h3>
+      </div>
+      <form class="crm-pin-form" id="crm-pin-form">
+        <p class="crm-pin-desc" id="crm-pin-order-label">Enter 4-digit PIN to modify this completed order.</p>
+        <input id="crm-pin-input" class="crm-pin-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Enter 4-digit PIN">
+        <p class="crm-pin-error" id="crm-pin-error" role="alert" hidden>Incorrect PIN. Please try again.</p>
+        <div class="crm-pin-actions">
+          <button type="button" class="crm-cancel-btn" id="crm-pin-cancel-btn">Cancel</button>
+          <button type="submit" class="crm-pin-unlock-btn" id="crm-pin-unlock-btn">Unlock</button>
+        </div>
+      </form>
     </div>
   </div>
 </body>

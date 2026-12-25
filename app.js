@@ -22,6 +22,9 @@ const RECIPE_LANG_STORAGE_KEY = "sawai_recipe_lang_v1";
 const RECIPE_TRANSLATION_CACHE_KEY = "sawai_recipe_translations_v1";
 const CRM_ORDERS_CACHE_KEY = "sawai_crm_orders";
 const CRM_DELETED_IDS_CACHE_KEY = "sawai_crm_deleted_ids_v1";
+const ORDER_UNLOCK_PIN = "1234";
+const FEEDBACKS_CACHE_KEY = "sawai_feedbacks";
+const THEME_STORAGE_KEY = "sawai_theme";
 const ORDER_WHATSAPP_NUMBER = "918329094957";
 const VALID_RECIPE_LANGS = new Set(["mr", "hi", "en"]);
 const RECIPE_SECTION_HEADINGS = Object.freeze({
@@ -56,7 +59,7 @@ const RECIPE_SECTION_HEADINGS = Object.freeze({
     shareButton: "Share on WhatsApp"
   })
 });
-const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad available. Contact on WhatsApp for bulk orders.";
+const DEFAULT_SHOP_NOTE = "Fresh masale, pickles & papad ready daily. Order via WhatsApp or visit our Tulshibaug outlet!";
 const DEFAULT_SHOP_HOURS = Object.freeze({
   openTime: "09:00",
   closeTime: "21:00",
@@ -82,10 +85,27 @@ const cartItems = document.querySelector("#cart-items-list");
 const cartTotal = document.querySelector("#cart-total-packets");
 const cartCount = document.querySelector("#cart-count");
 const openCartButton = document.querySelector("#open-cart");
+const themeToggleBtn = document.querySelector("#theme-toggle-btn");
+const themeToggleLabel = document.querySelector("#theme-toggle-label");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const headerSearchButton = document.querySelector("#header-search-btn");
 const heroSection = document.querySelector("#home");
-const floatingCartButton = document.querySelector("#floating-cart-button");
-const floatingCartCount = document.querySelector("#floating-cart-count");
+const heroExploreBtn = document.querySelector("#hero-explore-btn");
+const menuRecipesBtn = document.querySelector("#menu-recipes-btn");
+const footerRecipesBtn = document.querySelector("#footer-recipes-btn");
+const footerFeedbackBtn = document.querySelector("#footer-feedback-btn");
+const feedbackDialog = document.querySelector("#feedback-dialog");
+const feedbackForm = document.querySelector("#feedback-form");
+const feedbackBrandSelect = document.querySelector("#feedback-brand-select");
+const feedbackCommentInput = document.querySelector("#feedback-comment-input");
+const feedbackRatingStatus = document.querySelector("#feedback-rating-status");
+const feedbackStarRow = document.querySelector("#feedback-star-row");
+const feedbackSubmitBtn = document.querySelector("#feedback-submit-btn");
+const feedbackSubmitStatus = document.querySelector("#feedback-submit-status");
+const feedbackGoogleReviewLink = document.querySelector("#feedback-google-review-link");
+const mobileCartBar = document.querySelector("#mobile-cart-bar");
+const mobileCartBarBtn = document.querySelector("#mobile-cart-bar-btn");
+const mobileCartBarLabel = document.querySelector("#mobile-cart-bar-label");
 const clearCartButton = document.querySelector("#clear-cart-btn");
 const checkoutButton = document.querySelector("#checkout-btn");
 const customerForm = document.querySelector("#customer-form");
@@ -232,6 +252,12 @@ const crmFilterBar = document.querySelector("#crm-filter-bar");
 const crmFilterIndicator = document.querySelector("#crm-filter-indicator");
 const crmOrdersListContainer = document.querySelector("#crm-orders-list");
 const crmEmptyMsg = document.querySelector("#crm-empty-msg");
+const crmSectionTabs = document.querySelector("#crm-section-tabs");
+const crmOrdersPane = document.querySelector("#crm-orders-pane");
+const crmFeedbackPane = document.querySelector("#crm-feedback-pane");
+const crmFeedbackSummary = document.querySelector("#crm-feedback-summary");
+const crmFeedbackList = document.querySelector("#crm-feedback-list");
+const crmFeedbackEmptyMsg = document.querySelector("#crm-feedback-empty-msg");
 const crmChecklistModal = document.querySelector("#crm-checklist-modal");
 const crmChecklistOrderId = document.querySelector("#crm-checklist-order-id");
 const crmChecklistTotal = document.querySelector("#crm-checklist-total");
@@ -246,6 +272,12 @@ const crmChecklistLegacyNote = document.querySelector("#crm-checklist-legacy-not
 const crmChecklistEmpty = document.querySelector("#crm-checklist-empty");
 const crmChecklistFooterClose = document.querySelector("#crm-checklist-footer-close");
 const crmChecklistMarkPackedBtn = document.querySelector("#crm-checklist-mark-packed-btn");
+const crmPinModal = document.querySelector("#crm-pin-modal");
+const crmPinForm = document.querySelector("#crm-pin-form");
+const crmPinInput = document.querySelector("#crm-pin-input");
+const crmPinOrderLabel = document.querySelector("#crm-pin-order-label");
+const crmPinError = document.querySelector("#crm-pin-error");
+const crmPinCancelBtn = document.querySelector("#crm-pin-cancel-btn");
 const cartStorageKey = "sawai-masale-cart-v1";
 
 const BASE_MENU_SECTIONS = Array.isArray(window.SAWAI_MENU_SECTIONS)
@@ -276,6 +308,8 @@ let recipeSearchQuery = "";
 let activeRecipeDetailId = null;
 let crmOrdersList = [];
 let crmDeletedOrderIds = new Set();
+const unlockedOrderIds = new Set();
+let pendingPinUnlockOrderId = null;
 let activeCrmFilter = "all";
 let crmSearchQuery = "";
 let savedCrmScrollY = 0;
@@ -283,6 +317,14 @@ let crmUnsubscribe = null;
 let crmOrderPatchesMap = {};
 let legacyShopInfoCrmMap = new Map();
 let lastCrmSnapshotDocs = null;
+let feedbacksList = [];
+let feedbackUnsubscribe = null;
+let feedbackCollectionDocs = [];
+let ordersLogFeedbackDocs = [];
+let feedbackPatchesMap = {};
+let deletedFeedbackIds = new Set();
+let activeCrmTab = "orders";
+let activeFeedbackFilter = "all";
 let editingCrmPhoneOrderId = null;
 let shouldFocusCrmPhoneInput = false;
 let activeCrmChecklistOrderId = null;
@@ -1217,9 +1259,14 @@ function configureShopContact() {
     link.href = `https://wa.me/${number}`;
   });
   document.querySelector(".contact-number").textContent = displayNumber;
-  const footerPhone = document.querySelector(".footer-phone, .footer-phone-link");
-  if (footerPhone) {
-    footerPhone.textContent = `☎️ ${displayNumber}`;
+  const footerPhoneNumber = document.querySelector(".footer-phone-number");
+  if (footerPhoneNumber) {
+    footerPhoneNumber.textContent = displayNumber;
+  } else {
+    const footerPhone = document.querySelector(".footer-phone, .footer-phone-link");
+    if (footerPhone) {
+      footerPhone.textContent = displayNumber;
+    }
   }
   renderShopExecutives();
 }
@@ -1955,7 +2002,6 @@ function renderMenu() {
   emptyMessage.hidden = visibleSections > 0;
   resultsMessage.textContent = `${visibleProducts.length} packet sizes`;
   syncMenuQuantities();
-  updateFloatingCartPosition();
 }
 
 function persistAndRenderCart() {
@@ -2116,10 +2162,18 @@ function renderCart() {
   const itemCount = validItems.reduce((total, item) => total + item.quantity, 0);
   const countText = String(itemCount);
   const ariaLabel = `Open cart, ${itemCount} ${itemCount === 1 ? "packet" : "packets"}`;
-  cartCount.textContent = countText;
-  floatingCartCount.textContent = countText;
-  openCartButton.setAttribute("aria-label", ariaLabel);
-  floatingCartButton.setAttribute("aria-label", ariaLabel);
+  if (cartCount) cartCount.textContent = countText;
+  if (openCartButton) openCartButton.setAttribute("aria-label", ariaLabel);
+  if (mobileCartBar) {
+    mobileCartBar.hidden = itemCount === 0;
+    document.body.classList.toggle("has-mobile-cart-bar", itemCount > 0);
+  }
+  if (mobileCartBarLabel) {
+    mobileCartBarLabel.textContent = `View Cart (${itemCount} ${itemCount === 1 ? "item" : "items"})`;
+  }
+  if (mobileCartBarBtn) {
+    mobileCartBarBtn.setAttribute("aria-label", ariaLabel);
+  }
   const recipesCartBtnEl = document.querySelector("#recipes-cart-btn");
   const recipesCartCountEl = document.querySelector("#recipes-cart-count");
   if (recipesCartCountEl) {
@@ -3140,7 +3194,7 @@ function openCartDialog() {
   cartDialog.showModal();
 }
 
-[openCartButton, floatingCartButton].forEach((button) => {
+[openCartButton, mobileCartBarBtn].filter(Boolean).forEach((button) => {
   button.addEventListener("click", openCartDialog);
 });
 
@@ -3420,6 +3474,215 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   });
 });
 
+function getSavedOrActiveTheme() {
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "light" || attr === "dark") return attr;
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
+  } catch (error) {
+    return "dark";
+  }
+}
+
+function applyStoreTheme(theme, { persist = true } = {}) {
+  const nextTheme = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", nextTheme);
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute("content", nextTheme === "light" ? "#f8f3ea" : "#17140e");
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch (error) {
+      // Ignore storage restrictions
+    }
+  }
+  if (themeToggleBtn) {
+    themeToggleBtn.setAttribute("aria-pressed", String(nextTheme === "light"));
+    themeToggleBtn.setAttribute(
+      "aria-label",
+      nextTheme === "light"
+        ? "Active theme: Light. Switch to Dark theme"
+        : "Active theme: Dark. Switch to Light theme"
+    );
+  }
+  if (themeToggleLabel) {
+    themeToggleLabel.textContent = nextTheme === "light" ? "Light" : "Dark";
+  }
+  requestAnimationFrame(() => {
+    if (typeof moveBrandIndicator === "function" && typeof getActiveBrandButton === "function") {
+      moveBrandIndicator(getActiveBrandButton(), true);
+    }
+    if (typeof moveSubcategoryIndicator === "function" && typeof getActiveSubcategoryChip === "function") {
+      moveSubcategoryIndicator(getActiveSubcategoryChip(), true);
+    }
+  });
+}
+
+function initThemeToggle() {
+  applyStoreTheme(getSavedOrActiveTheme(), { persist: false });
+  if (!themeToggleBtn) return;
+  themeToggleBtn.addEventListener("click", () => {
+    const current = getSavedOrActiveTheme();
+    applyStoreTheme(current === "light" ? "dark" : "light", { persist: true });
+  });
+}
+
+initThemeToggle();
+
+function setupFeedbackModal() {
+  if (!feedbackDialog || !footerFeedbackBtn) return;
+
+  const FEEDBACK_RATING_LABELS = {
+    1: "1 / 5 • सुधारणा आवश्यक",
+    2: "2 / 5 • ठीक",
+    3: "3 / 5 • चांगले",
+    4: "4 / 5 • खूप छान",
+    5: "5 / 5 • उत्कृष्ट"
+  };
+
+  let selectedFeedbackRating = 5;
+  let feedbackAutoCloseTimer = null;
+
+  function clearFeedbackAutoCloseTimer() {
+    if (feedbackAutoCloseTimer) {
+      clearTimeout(feedbackAutoCloseTimer);
+      feedbackAutoCloseTimer = null;
+    }
+  }
+
+  function showFeedbackStatus(message, isError = false) {
+    if (!feedbackSubmitStatus) return;
+    feedbackSubmitStatus.textContent = message;
+    feedbackSubmitStatus.classList.toggle("is-error", Boolean(isError));
+    feedbackSubmitStatus.hidden = false;
+  }
+
+  function hideFeedbackStatus() {
+    if (!feedbackSubmitStatus) return;
+    feedbackSubmitStatus.hidden = true;
+    feedbackSubmitStatus.textContent = "";
+    feedbackSubmitStatus.classList.remove("is-error");
+  }
+
+  function renderFeedbackStars(rating) {
+    selectedFeedbackRating = Math.min(5, Math.max(1, Number(rating) || 5));
+    if (feedbackStarRow) {
+      feedbackStarRow.querySelectorAll(".feedback-star-btn").forEach((starBtn) => {
+        const starValue = Number(starBtn.dataset.rating || 0);
+        const isActive = starValue <= selectedFeedbackRating;
+        starBtn.classList.toggle("is-active", isActive);
+        starBtn.setAttribute("aria-pressed", String(starValue === selectedFeedbackRating));
+      });
+    }
+    if (feedbackRatingStatus) {
+      feedbackRatingStatus.textContent = FEEDBACK_RATING_LABELS[selectedFeedbackRating] || `${selectedFeedbackRating} / 5`;
+    }
+  }
+
+  function populateFeedbackBrands() {
+    if (!feedbackBrandSelect) return;
+    const brands = Array.isArray(window.SAWAI_BRANDS) && window.SAWAI_BRANDS.length
+      ? window.SAWAI_BRANDS
+      : ["Sawai", "Shreya", "Sohum", "Gajraj", "Rasoi", "Assal Kokani", "Dedhia", "Kairi", "Khajur", "Kokum", "MTR", "Papad", "Syrup"];
+    feedbackBrandSelect.replaceChildren();
+    const defaultOption = new Option("Sawai Masale (General / सर्व उत्पादने)", "Sawai Masale");
+    feedbackBrandSelect.append(defaultOption);
+    brands.forEach((brand) => {
+      if (String(brand || "").trim()) {
+        feedbackBrandSelect.append(new Option(brand, brand));
+      }
+    });
+    feedbackBrandSelect.value = "Sawai Masale";
+  }
+
+  function configureGoogleReviewSlot() {
+    if (!feedbackGoogleReviewLink) return;
+    const shopCfg = window.SAWAI_SHOP_CONFIG || {};
+    const reviewUrl = typeof shopCfg.googleReviewUrl === "string" ? shopCfg.googleReviewUrl.trim() : "";
+    if (reviewUrl) {
+      feedbackGoogleReviewLink.href = reviewUrl;
+      feedbackGoogleReviewLink.hidden = false;
+    } else {
+      feedbackGoogleReviewLink.removeAttribute("href");
+      feedbackGoogleReviewLink.hidden = true;
+    }
+  }
+
+  populateFeedbackBrands();
+  configureGoogleReviewSlot();
+  renderFeedbackStars(5);
+
+  footerFeedbackBtn.addEventListener("click", () => {
+    clearFeedbackAutoCloseTimer();
+    hideFeedbackStatus();
+    if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+    renderFeedbackStars(5);
+    if (feedbackBrandSelect) feedbackBrandSelect.value = "Sawai Masale";
+    if (feedbackCommentInput) feedbackCommentInput.value = "";
+    configureGoogleReviewSlot();
+    feedbackDialog.showModal();
+  });
+
+  if (feedbackStarRow) {
+    feedbackStarRow.addEventListener("click", (event) => {
+      const starBtn = event.target.closest(".feedback-star-btn");
+      if (!starBtn) return;
+      hideFeedbackStatus();
+      renderFeedbackStars(starBtn.dataset.rating);
+    });
+  }
+
+  feedbackDialog.addEventListener("click", (event) => {
+    if (event.target === feedbackDialog) {
+      clearFeedbackAutoCloseTimer();
+      feedbackDialog.close();
+    }
+  });
+
+  feedbackDialog.addEventListener("close", () => {
+    clearFeedbackAutoCloseTimer();
+    if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+  });
+
+  if (feedbackForm) {
+    feedbackForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const numericRating = Number(selectedFeedbackRating);
+      if (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
+        showFeedbackStatus("कृपया 1 ते 5 स्टार रेटिंग निवडा. • Please select a 1–5 star rating.", true);
+        return;
+      }
+
+      const brandLabel = feedbackBrandSelect ? String(feedbackBrandSelect.value || "Sawai Masale").trim() : "Sawai Masale";
+      const noteText = feedbackCommentInput ? feedbackCommentInput.value.trim() : "";
+
+      if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = true;
+      clearFeedbackAutoCloseTimer();
+
+      await submitCustomerFeedback({
+        rating: Math.round(numericRating),
+        brand: brandLabel || "Sawai Masale",
+        comment: noteText
+      });
+
+      if (feedbackCommentInput) feedbackCommentInput.value = "";
+      showFeedbackStatus("धन्यवाद! तुमचा अभिप्राय जतन झाला आहे. • Thank you! Your feedback has been saved.");
+
+      feedbackAutoCloseTimer = setTimeout(() => {
+        feedbackAutoCloseTimer = null;
+        if (feedbackDialog && feedbackDialog.open) {
+          feedbackDialog.close();
+        }
+        hideFeedbackStatus();
+        if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+      }, 1250);
+    });
+  }
+}
+
+setupFeedbackModal();
+
 configureShopContact();
 renderBrandFilters();
 renderMenu();
@@ -3522,46 +3785,15 @@ function setupHeroCarousel() {
 
 setupHeroCarousel();
 
-function updateFloatingCartPosition() {
-  const floatingCart = floatingCartButton || document.querySelector(".floating-cart-btn, .floating-cart-button, #floating-cart-button");
-  const footer = document.querySelector(".site-footer, footer");
-  if (!floatingCart || !footer) return;
-
-  const isMobile = window.matchMedia("(max-width: 620px)").matches;
-  const baseBottom = isMobile ? 72 : 24;
-  const bufferGap = 16;
-  const footerTop = footer.getBoundingClientRect().top;
-  const viewportHeight = window.innerHeight;
-
-  if (footerTop < viewportHeight) {
-    const overlap = viewportHeight - footerTop;
-    floatingCart.style.bottom = `${Math.max(baseBottom, overlap + bufferGap)}px`;
-  } else if (isMobile) {
-    floatingCart.style.bottom = "";
-  } else {
-    floatingCart.style.bottom = `${baseBottom}px`;
-  }
+if (heroExploreBtn) {
+  heroExploreBtn.addEventListener("click", (event) => {
+    event.preventDefault();
+    const menuTarget = document.querySelector("#products") || document.querySelector("#menu");
+    if (menuTarget) {
+      menuTarget.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    }
+  });
 }
-
-window.addEventListener("scroll", updateFloatingCartPosition, { passive: true });
-window.addEventListener("resize", updateFloatingCartPosition);
-window.addEventListener("DOMContentLoaded", updateFloatingCartPosition);
-
-if (heroSection && floatingCartButton) {
-  if ("IntersectionObserver" in window) {
-    const heroObserver = new IntersectionObserver(
-      ([entry]) => {
-        floatingCartButton.classList.toggle("is-visible", !entry.isIntersecting);
-      },
-      { threshold: 0.25 }
-    );
-    heroObserver.observe(heroSection);
-  } else {
-    floatingCartButton.classList.add("is-visible");
-  }
-}
-
-updateFloatingCartPosition();
 
 const saveContactBtn = document.getElementById("save-contact-btn");
 if (saveContactBtn) {
@@ -4429,6 +4661,7 @@ async function loadOwnerStoreReport(rangeDays = currentReportRange) {
 
     const recentOrders = ordersSnap.docs
       .map((doc) => doc.data() || {})
+      .filter((order) => order.entryType !== "customer_feedback")
       .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
       .slice(0, 25);
 
@@ -5138,6 +5371,12 @@ function initFirebaseStorefront() {
         if (data.crmOrderPatches && typeof data.crmOrderPatches === "object") {
           crmOrderPatchesMap = data.crmOrderPatches;
         }
+        if (data.feedbackPatches && typeof data.feedbackPatches === "object") {
+          feedbackPatchesMap = data.feedbackPatches;
+          if (typeof rebuildFeedbacksFromSnapshots === "function") {
+            rebuildFeedbacksFromSnapshots();
+          }
+        }
         if (Array.isArray(data.crmOrders)) {
           const nextLegacy = new Map();
           data.crmOrders.forEach((entry, idx) => {
@@ -5164,7 +5403,12 @@ function initFirebaseStorefront() {
       if (typeof stopCrmRealtimeListener === "function") {
         stopCrmRealtimeListener();
       }
+      if (typeof stopFeedbackRealtimeListener === "function") {
+        stopFeedbackRealtimeListener();
+      }
       lastCrmSnapshotDocs = null;
+      feedbackCollectionDocs = [];
+      ordersLogFeedbackDocs = [];
       expandedOwnerSizesBaseId = null;
       reorderingSectionKey = null;
       shouldFocusSectionTitleInput = false;
@@ -5176,6 +5420,9 @@ function initFirebaseStorefront() {
       }
       if (typeof closeCrmChecklistModal === "function" && crmChecklistModal && !crmChecklistModal.hidden) {
         closeCrmChecklistModal();
+      }
+      if (typeof closeCrmPinModal === "function" && crmPinModal && !crmPinModal.hidden) {
+        closeCrmPinModal();
       }
       if (typeof closeCrmOverlay === "function" && crmOverlay && !crmOverlay.hidden) {
         closeCrmOverlay();
@@ -5196,6 +5443,12 @@ function initFirebaseStorefront() {
     }
     if (isOwnerMode && typeof startCrmRealtimeListener === "function") {
       startCrmRealtimeListener();
+    }
+    if (isOwnerMode && typeof startFeedbackRealtimeListener === "function") {
+      startFeedbackRealtimeListener();
+    }
+    if (typeof updateFeedbackUnreadBadges === "function") {
+      updateFeedbackUnreadBadges();
     }
     if (isOwnerMode) {
       try {
@@ -5858,7 +6111,9 @@ function renderRecipesGrid(options = {}) {
   });
 }
 
-function openRecipesOverlay() {
+let lastRecipesTriggerBtn = null;
+
+function openRecipesOverlay(triggerEvent) {
   if (!recipesOverlay) return;
   if (recipesCloseTimer) {
     clearTimeout(recipesCloseTimer);
@@ -5866,7 +6121,11 @@ function openRecipesOverlay() {
   }
   isRecipesOverlayClosing = false;
   savedRecipesScrollY = window.scrollY || window.pageYOffset || 0;
-  const btnRect = openRecipesBtn ? openRecipesBtn.getBoundingClientRect() : null;
+  const triggerEl = triggerEvent && triggerEvent.currentTarget instanceof Element
+    ? triggerEvent.currentTarget
+    : (openRecipesBtn || menuRecipesBtn);
+  lastRecipesTriggerBtn = triggerEl || null;
+  const btnRect = triggerEl ? triggerEl.getBoundingClientRect() : null;
 
   renderRecipesGrid();
   recipesOverlay.classList.remove("is-open");
@@ -5942,7 +6201,10 @@ function closeRecipesOverlay() {
   window.scrollTo(0, savedRecipesScrollY);
   recipesOverlay.classList.remove("is-open");
 
-  const btnRect = openRecipesBtn && openRecipesBtn.isConnected ? openRecipesBtn.getBoundingClientRect() : null;
+  const returnBtn = lastRecipesTriggerBtn && lastRecipesTriggerBtn.isConnected
+    ? lastRecipesTriggerBtn
+    : openRecipesBtn;
+  const btnRect = returnBtn && returnBtn.isConnected ? returnBtn.getBoundingClientRect() : null;
   if (!btnRect || prefersReducedMotion() || !btnRect.width || !btnRect.height) {
     finalizeRecipesOverlayClose();
     return;
@@ -6820,6 +7082,12 @@ function initRecipesFeature() {
   if (openRecipesBtn) {
     openRecipesBtn.addEventListener("click", openRecipesOverlay);
   }
+  if (menuRecipesBtn) {
+    menuRecipesBtn.addEventListener("click", openRecipesOverlay);
+  }
+  if (footerRecipesBtn) {
+    footerRecipesBtn.addEventListener("click", openRecipesOverlay);
+  }
   if (recipesBackBtn) {
     recipesBackBtn.addEventListener("click", closeRecipesOverlay);
   }
@@ -7495,10 +7763,19 @@ function addStorefrontOrderToCrm(order) {
 function rebuildCrmOrdersFromSnapshotDocs(docs) {
   if (!Array.isArray(docs)) return;
   const nextList = [];
+  const nextFallbackFeedbacks = [];
 
   docs.forEach((doc, idx) => {
     const logId = doc.id;
     const data = doc.data() || {};
+    if (data.entryType === "customer_feedback") {
+      nextFallbackFeedbacks.push({
+        docId: logId,
+        sourceCollection: "orders_log",
+        data
+      });
+      return;
+    }
     const crmId = String(data.crmOrderId || "").trim() || `SM-${logId.slice(0, 6).toUpperCase()}`;
     const patch = crmOrderPatchesMap[logId] || crmOrderPatchesMap[crmId] || null;
     if (data.deleted === true || (patch && patch.deleted === true)) return;
@@ -7540,6 +7817,11 @@ function rebuildCrmOrdersFromSnapshotDocs(docs) {
       nextList.push(normalized);
     }
   });
+
+  ordersLogFeedbackDocs = nextFallbackFeedbacks;
+  if (typeof rebuildFeedbacksFromSnapshots === "function") {
+    rebuildFeedbacksFromSnapshots();
+  }
 
   crmOrdersList = nextList.sort((a, b) => b.createdAt - a.createdAt);
   persistCrmOrdersLocal();
@@ -7681,6 +7963,64 @@ function createCrmChevronSvg() {
   poly.setAttribute("points", "6 9 12 15 18 9");
   svg.append(poly);
   return svg;
+}
+
+function createCrmLockSvg(isUnlocked = false) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  rect.setAttribute("x", "3");
+  rect.setAttribute("y", "11");
+  rect.setAttribute("width", "18");
+  rect.setAttribute("height", "11");
+  rect.setAttribute("rx", "2");
+  rect.setAttribute("ry", "2");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", isUnlocked ? "M7 11V7a5 5 0 0 1 9.9-1" : "M7 11V7a5 5 0 0 1 10 0v4");
+  svg.append(rect, path);
+  return svg;
+}
+
+function isCrmOrderFullyCompleted(order) {
+  return Boolean(order && order.stages && order.stages.confirmed && order.stages.packed && order.stages.dispatched);
+}
+
+function isCrmOrderPinLocked(order) {
+  return isCrmOrderFullyCompleted(order) && !unlockedOrderIds.has(order.id);
+}
+
+function openCrmPinModal(orderId) {
+  if (!isOwnerMode || !crmPinModal || !orderId) return;
+  pendingPinUnlockOrderId = orderId;
+  if (crmPinOrderLabel) {
+    crmPinOrderLabel.textContent = `Enter 4-digit PIN to modify completed order #${orderId}.`;
+  }
+  if (crmPinInput) {
+    crmPinInput.value = "";
+  }
+  if (crmPinError) {
+    crmPinError.hidden = true;
+  }
+  crmPinModal.hidden = false;
+  requestAnimationFrame(() => {
+    if (crmPinInput) crmPinInput.focus({ preventScroll: true });
+  });
+}
+
+function closeCrmPinModal() {
+  pendingPinUnlockOrderId = null;
+  if (!crmPinModal) return;
+  crmPinModal.hidden = true;
+  if (crmPinInput) crmPinInput.value = "";
+  if (crmPinError) crmPinError.hidden = true;
 }
 
 function getActiveCrmFilterPill() {
@@ -7848,7 +8188,28 @@ function renderCrmOrders(options = {}) {
     expandBtn.setAttribute("aria-label", `${isExpanded ? "Collapse" : "Expand"} order #${order.id}`);
     expandBtn.append(createCrmChevronSvg());
 
+    const isFullyCompleted = isCrmOrderFullyCompleted(order);
+    const isUnlocked = isFullyCompleted && unlockedOrderIds.has(order.id);
+    const isPinLocked = isFullyCompleted && !isUnlocked;
+
     const topRight = makeElement("div", "crm-card-top-right");
+    if (isPinLocked) {
+      const lockBadgeBtn = document.createElement("button");
+      lockBadgeBtn.type = "button";
+      lockBadgeBtn.className = "crm-lock-pill is-locked";
+      lockBadgeBtn.dataset.crmUnlockOrder = order.id;
+      lockBadgeBtn.title = "Order locked. Click and enter PIN to edit stages.";
+      lockBadgeBtn.append(createCrmLockSvg(false), makeElement("span", "", "Locked"));
+      topRight.append(lockBadgeBtn);
+    } else if (isUnlocked) {
+      const unlockedBadgeBtn = document.createElement("button");
+      unlockedBadgeBtn.type = "button";
+      unlockedBadgeBtn.className = "crm-lock-pill is-unlocked";
+      unlockedBadgeBtn.dataset.crmRelockOrder = order.id;
+      unlockedBadgeBtn.title = "Click to lock this completed order again";
+      unlockedBadgeBtn.append(createCrmLockSvg(true), makeElement("span", "", "Unlocked (Click to Lock)"));
+      topRight.append(unlockedBadgeBtn);
+    }
     topRight.append(statusBadge, expandBtn);
     cardTop.append(metaLeft, topRight);
 
@@ -8004,6 +8365,11 @@ function toggleCrmOrderStage(orderId, stageKey) {
   const order = crmOrdersList.find((item) => item.id === orderId);
   if (!order) return;
 
+  if (isCrmOrderPinLocked(order)) {
+    openCrmPinModal(order.id);
+    return;
+  }
+
   const now = Date.now();
   let stageActivated = false;
 
@@ -8068,16 +8434,29 @@ function toggleCrmOrderStage(orderId, stageKey) {
 }
 
 function buildCrmStageMessage(order, stage) {
-  const name = order.customerName || "Customer";
-  const id = order.id;
+  const customerName = String(order.customerName || "Customer").trim() || "Customer";
+  const rawId = String(order.id || "").trim();
+  const orderId = rawId.startsWith("#") ? rawId : `#${rawId}`;
   const total = order.totalAmount || 0;
   if (stage === "dispatched") {
-    return `Hello ${name}, your Sawai Masale order #${id} has been dispatched for delivery. Thank you for shopping with Sawai Masale, Tulshibaug.`;
+    return [
+      `Hello ${customerName}! Your Sawai Masale order *${orderId}* has been dispatched and is on its way!`,
+      "",
+      "Thank you for shopping with *Sawai Masale, Tulshibaug*."
+    ].join("\n");
   }
   if (stage === "confirmed" || stage === "packed") {
-    return `Hello ${name}, your Sawai Masale order #${id} (Total: Rs ${total}) has been confirmed. We will notify you once it is dispatched.`;
+    return [
+      `Hello ${customerName}! \uD83D\uDE0A`,
+      "",
+      `Your order *${orderId}* from *Sawai Masale* has been successfully confirmed.`,
+      "",
+      `Thank you for choosing Sawai Masale! \u2764\uFE0F We\u2019ll notify you as soon as your order is dispatched.`,
+      "",
+      "_Thank you for shopping with us. Happy Cooking!_"
+    ].join("\n");
   }
-  return `Hello ${name}, we have received your Sawai Masale order #${id} (Total: Rs ${total}) and will confirm it shortly.`;
+  return `Hello ${customerName}, we have received your Sawai Masale order ${orderId} (Total: Rs ${total}) and will confirm it shortly.`;
 }
 
 function saveCrmOrderPhone(orderId, rawInput, { showToast = true } = {}) {
@@ -8176,16 +8555,369 @@ function syncCrmSearchClearButton() {
   crmSearchClear.hidden = !crmSearchInput.value.trim();
 }
 
+function normalizeFeedbackEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.id || raw.firestoreDocId || "").trim() || `FB-${Date.now().toString(36).toUpperCase()}`;
+  const ratingNum = Math.min(5, Math.max(1, Math.round(Number(raw.rating) || 5)));
+  const brand = String(raw.brand || "Sawai Masale").trim() || "Sawai Masale";
+  const comment = String(raw.comment || "").trim();
+  const createdAt = Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now();
+  return {
+    id,
+    rating: ratingNum,
+    brand,
+    comment,
+    createdAt,
+    read: Boolean(raw.read),
+    firestoreDocId: String(raw.firestoreDocId || id).trim(),
+    sourceCollection: String(raw.sourceCollection || "").trim()
+  };
+}
+
+function serializeFeedbackRecord(item) {
+  return {
+    id: item.id,
+    rating: item.rating,
+    brand: item.brand,
+    comment: item.comment,
+    createdAt: item.createdAt,
+    read: Boolean(item.read)
+  };
+}
+
+function loadInitialFeedbacks() {
+  try {
+    const raw = localStorage.getItem(FEEDBACKS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const list = [];
+    parsed.forEach((entry) => {
+      const normalized = normalizeFeedbackEntry(entry);
+      if (!normalized || seen.has(normalized.id) || deletedFeedbackIds.has(normalized.id)) return;
+      seen.add(normalized.id);
+      list.push(normalized);
+    });
+    return list.sort((a, b) => b.createdAt - a.createdAt);
+  } catch (error) {
+    console.warn("Could not read cached customer feedback.", error);
+    return [];
+  }
+}
+
+feedbacksList = loadInitialFeedbacks();
+
+function persistFeedbacksLocal() {
+  feedbacksList.sort((a, b) => b.createdAt - a.createdAt);
+  try {
+    localStorage.setItem(FEEDBACKS_CACHE_KEY, JSON.stringify(feedbacksList.map(serializeFeedbackRecord)));
+  } catch (error) {
+    console.warn("Could not cache customer feedback locally.", error);
+  }
+}
+
+function updateFeedbackUnreadBadges() {
+  // Unread badges removed; keep safe no-op for callers.
+}
+
+function rebuildFeedbacksFromSnapshots() {
+  const mergedById = new Map();
+  const ingest = (docsArr) => {
+    docsArr.forEach(({ docId, sourceCollection, data }) => {
+      if (!data || typeof data !== "object") return;
+      const fbId = String(data.id || docId || "").trim();
+      if (!fbId) return;
+      const patch = feedbackPatchesMap[docId] || feedbackPatchesMap[fbId] || null;
+      if (data.deleted === true || (patch && patch.deleted === true)) return;
+      if (deletedFeedbackIds.has(fbId) || deletedFeedbackIds.has(docId)) return;
+      const norm = normalizeFeedbackEntry({
+        ...data,
+        ...(patch || {}),
+        id: fbId,
+        firestoreDocId: docId,
+        sourceCollection
+      });
+      if (norm) {
+        mergedById.set(norm.id, norm);
+      }
+    });
+  };
+
+  ingest(feedbackCollectionDocs);
+  ingest(ordersLogFeedbackDocs);
+
+  // Preserve locally submitted feedbacks that have not surfaced in a remote snapshot yet
+  feedbacksList.forEach((localItem) => {
+    if (!localItem || !localItem.id || deletedFeedbackIds.has(localItem.id)) return;
+    if (mergedById.has(localItem.id)) return;
+    const patch = feedbackPatchesMap[localItem.id] || feedbackPatchesMap[localItem.firestoreDocId] || null;
+    if (patch && patch.deleted === true) return;
+    const hasSyncedDocs = feedbackCollectionDocs.length > 0 || ordersLogFeedbackDocs.length > 0;
+    if (!hasSyncedDocs || !localItem.sourceCollection) {
+      mergedById.set(localItem.id, normalizeFeedbackEntry({ ...localItem, ...(patch || {}) }));
+    }
+  });
+
+  feedbacksList = Array.from(mergedById.values()).sort((a, b) => b.createdAt - a.createdAt);
+  persistFeedbacksLocal();
+  updateFeedbackUnreadBadges();
+  if (crmOverlay && !crmOverlay.hidden && activeCrmTab === "feedback") {
+    renderOwnerFeedbackList();
+  }
+}
+
+function stopFeedbackRealtimeListener() {
+  if (typeof feedbackUnsubscribe === "function") {
+    feedbackUnsubscribe();
+    feedbackUnsubscribe = null;
+  }
+}
+
+function startFeedbackRealtimeListener() {
+  if (!isOwnerMode || !firestoreDb) return;
+  stopFeedbackRealtimeListener();
+  feedbackUnsubscribe = firestoreDb
+    .collection("feedbacks")
+    .orderBy("createdAt", "desc")
+    .limit(100)
+    .onSnapshot(
+      (snapshot) => {
+        feedbackCollectionDocs = snapshot.docs.map((doc) => ({
+          docId: doc.id,
+          sourceCollection: "feedbacks",
+          data: doc.data() || {}
+        }));
+        rebuildFeedbacksFromSnapshots();
+      },
+      (error) => {
+        console.warn("Firestore feedbacks listener unavailable; using cache / fallback docs.", error);
+      }
+    );
+}
+
+async function submitCustomerFeedback({ rating, brand, comment }) {
+  const newItem = normalizeFeedbackEntry({
+    id: `FB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    rating,
+    brand,
+    comment,
+    createdAt: Date.now(),
+    read: false
+  });
+  if (!newItem) return null;
+
+  feedbacksList.unshift(newItem);
+  persistFeedbacksLocal();
+  updateFeedbackUnreadBadges();
+  if (isOwnerMode && crmOverlay && !crmOverlay.hidden && activeCrmTab === "feedback") {
+    renderOwnerFeedbackList();
+  }
+
+  if (firestoreDb) {
+    const payload = serializeFeedbackRecord(newItem);
+    try {
+      await firestoreDb.collection("feedbacks").doc(newItem.id).set(payload);
+      newItem.sourceCollection = "feedbacks";
+      newItem.firestoreDocId = newItem.id;
+    } catch (error) {
+      if (error && error.code === "permission-denied") {
+        try {
+          const fallbackRef = await firestoreDb.collection("orders_log").add({
+            ...payload,
+            entryType: "customer_feedback"
+          });
+          newItem.sourceCollection = "orders_log";
+          newItem.firestoreDocId = fallbackRef && fallbackRef.id ? fallbackRef.id : newItem.id;
+        } catch (fallbackError) {
+          console.warn("Customer feedback saved locally; cloud fallback failed.", fallbackError);
+        }
+      } else {
+        console.warn("Customer feedback saved locally; Firestore sync failed.", error);
+      }
+    }
+  }
+  return newItem;
+}
+
+async function syncFeedbackPatchToFirestore(item, patchFields) {
+  if (!isOwnerMode || !firestoreDb || !item || !patchFields) return;
+  const colName = item.sourceCollection === "orders_log" ? "orders_log" : "feedbacks";
+  const docId = String(item.firestoreDocId || item.id || "").trim();
+  if (!docId) return;
+
+  try {
+    if (patchFields.deleted === true) {
+      await firestoreDb.collection(colName).doc(docId).delete();
+    } else {
+      await firestoreDb.collection(colName).doc(docId).set(patchFields, { merge: true });
+    }
+  } catch (error) {
+    if (error && error.code === "permission-denied") {
+      try {
+        await firestoreDb.collection("settings").doc("shopInfo").set(
+          {
+            feedbackPatches: {
+              [docId]: {
+                ...patchFields,
+                updatedAt: Date.now()
+              }
+            }
+          },
+          { merge: true }
+        );
+      } catch (fallbackError) {
+        console.warn("Could not persist feedback patch in settings.", fallbackError);
+      }
+    } else {
+      console.warn("Could not update feedback document in Firestore.", error);
+    }
+  }
+}
+
+function renderOwnerFeedbackList() {
+  if (!crmFeedbackList || !crmFeedbackEmptyMsg) return;
+  updateFeedbackUnreadBadges();
+
+  const visibleItems = feedbacksList.filter((item) => {
+    if (deletedFeedbackIds.has(item.id)) return false;
+    if (activeFeedbackFilter === "unread") return !item.read;
+    return true;
+  });
+
+  const totalCount = feedbacksList.filter((item) => !deletedFeedbackIds.has(item.id)).length;
+  if (crmFeedbackSummary) {
+    crmFeedbackSummary.textContent = `${totalCount} ${totalCount === 1 ? "submission" : "submissions"}`;
+  }
+
+  crmFeedbackList.replaceChildren();
+  crmFeedbackEmptyMsg.hidden = visibleItems.length > 0;
+  if (visibleItems.length === 0) {
+    crmFeedbackEmptyMsg.textContent = activeFeedbackFilter === "unread"
+      ? "No unread feedback."
+      : "No customer feedback received yet.";
+    return;
+  }
+
+  visibleItems.forEach((item) => {
+    const card = makeElement("article", `crm-feedback-card${item.read ? "" : " is-unread"}`);
+    card.dataset.feedbackId = item.id;
+
+    const top = makeElement("div", "crm-feedback-card-top");
+    const badges = makeElement("div", "crm-feedback-badges");
+    const starsStr = "\u2605".repeat(item.rating);
+    badges.append(
+      makeElement("span", "crm-feedback-rating-pill", `${item.rating} / 5 ${starsStr}`),
+      makeElement("span", "crm-feedback-brand-pill", item.brand)
+    );
+
+    const dateEl = makeElement("span", "crm-feedback-date", formatCrmTimestamp(item.createdAt) || "Just now");
+    top.append(badges, dateEl);
+
+    const commentEl = makeElement(
+      "p",
+      `crm-feedback-comment${item.comment ? "" : " is-empty"}`,
+      item.comment || "Star rating only (no written comment)."
+    );
+
+    const actions = makeElement("div", "crm-feedback-actions");
+    const primaryBtn = document.createElement("button");
+    primaryBtn.type = "button";
+    if (item.read) {
+      primaryBtn.className = "crm-feedback-copy-btn";
+      primaryBtn.textContent = "Copy Feedback";
+      primaryBtn.dataset.feedbackCopyId = item.id;
+    } else {
+      primaryBtn.className = "crm-feedback-read-btn";
+      primaryBtn.textContent = "Mark Read";
+      primaryBtn.dataset.feedbackReadId = item.id;
+    }
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "crm-delete-btn";
+    deleteBtn.dataset.feedbackDeleteId = item.id;
+    deleteBtn.append(createCrmTrashSvg(), makeElement("span", "", "Delete"));
+
+    actions.append(primaryBtn, deleteBtn);
+    card.append(top, commentEl, actions);
+    crmFeedbackList.append(card);
+  });
+}
+
+async function copyTextToClipboard(text) {
+  const value = String(text || "");
+  if (!value) return false;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch (error) {
+      // Fall through to execCommand fallback
+    }
+  }
+  try {
+    const helper = document.createElement("textarea");
+    helper.value = value;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.top = "-9999px";
+    helper.style.left = "-9999px";
+    document.body.appendChild(helper);
+    helper.select();
+    helper.setSelectionRange(0, helper.value.length);
+    const copied = document.execCommand("copy");
+    document.body.removeChild(helper);
+    return Boolean(copied);
+  } catch (error) {
+    return false;
+  }
+}
+
+function formatFeedbackCopyText(item) {
+  const dateText = formatCrmTimestamp(item.createdAt) || "Just now";
+  const commentText = item.comment || "Star rating only (no written comment).";
+  return [
+    "Sawai Masale - Customer Feedback",
+    `Rating: ${item.rating} / 5`,
+    `Brand: ${item.brand}`,
+    `Date: ${dateText}`,
+    `Comment: ${commentText}`
+  ].join("\n");
+}
+
+function setActiveCrmTab(nextTab) {
+  activeCrmTab = nextTab === "feedback" ? "feedback" : "orders";
+  if (crmSectionTabs) {
+    crmSectionTabs.querySelectorAll(".crm-section-tab").forEach((tabBtn) => {
+      const isActive = tabBtn.dataset.crmTab === activeCrmTab;
+      tabBtn.classList.toggle("is-active", isActive);
+      tabBtn.setAttribute("aria-selected", String(isActive));
+    });
+  }
+  if (crmOrdersPane) crmOrdersPane.hidden = activeCrmTab !== "orders";
+  if (crmFeedbackPane) crmFeedbackPane.hidden = activeCrmTab !== "feedback";
+  if (activeCrmTab === "feedback") {
+    renderOwnerFeedbackList();
+  } else {
+    renderCrmOrders();
+    requestAnimationFrame(() => moveCrmFilterIndicator(getActiveCrmFilterPill(), true));
+  }
+}
+
 function openCrmOverlay() {
   if (!isOwnerMode || !crmOverlay) return;
   savedCrmScrollY = window.scrollY || window.pageYOffset || 0;
   crmOverlay.hidden = false;
   crmOverlay.scrollTop = 0;
   document.body.style.overflow = "hidden";
-  renderCrmOrders();
-  requestAnimationFrame(() => moveCrmFilterIndicator(getActiveCrmFilterPill(), true));
+  setActiveCrmTab(activeCrmTab);
+  renderOwnerFeedbackList();
   if (!crmUnsubscribe) {
     startCrmRealtimeListener();
+  }
+  if (!feedbackUnsubscribe) {
+    startFeedbackRealtimeListener();
   }
 }
 
@@ -8194,6 +8926,7 @@ function closeCrmOverlay() {
   editingCrmPhoneOrderId = null;
   shouldFocusCrmPhoneInput = false;
   closeCrmChecklistModal();
+  closeCrmPinModal();
   crmOverlay.hidden = true;
   document.body.style.overflow = "";
   window.scrollTo(0, savedCrmScrollY);
@@ -8584,6 +9317,23 @@ function initCrmFeature() {
         return;
       }
 
+      const unlockBtn = event.target.closest("button[data-crm-unlock-order]");
+      if (unlockBtn) {
+        openCrmPinModal(unlockBtn.dataset.crmUnlockOrder);
+        return;
+      }
+
+      const relockBtn = event.target.closest("button[data-crm-relock-order]");
+      if (relockBtn) {
+        const targetId = relockBtn.dataset.crmRelockOrder;
+        if (targetId) {
+          unlockedOrderIds.delete(targetId);
+          renderCrmOrders({ skipIndicatorMove: true });
+          showStoreToast("Order locked", { checkIcon: true });
+        }
+        return;
+      }
+
       const stageBtn = event.target.closest("button[data-crm-stage-order]");
       if (stageBtn) {
         toggleCrmOrderStage(stageBtn.dataset.crmStageOrder, stageBtn.dataset.crmStageKey);
@@ -8670,6 +9420,128 @@ function initCrmFeature() {
   if (crmChecklistMarkPackedBtn) {
     crmChecklistMarkPackedBtn.addEventListener("click", markCrmOrderPackedFromChecklist);
   }
+
+  if (crmPinCancelBtn) {
+    crmPinCancelBtn.addEventListener("click", closeCrmPinModal);
+  }
+  if (crmPinModal) {
+    crmPinModal.addEventListener("click", (event) => {
+      if (event.target === crmPinModal) {
+        closeCrmPinModal();
+      }
+    });
+  }
+  if (crmPinInput) {
+    crmPinInput.addEventListener("input", () => {
+      if (crmPinError) crmPinError.hidden = true;
+    });
+  }
+  if (crmPinForm) {
+    crmPinForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const enteredPin = String(crmPinInput ? crmPinInput.value : "").trim();
+      if (enteredPin !== ORDER_UNLOCK_PIN) {
+        if (crmPinError) {
+          crmPinError.textContent = "Incorrect PIN. Please try again.";
+          crmPinError.hidden = false;
+        }
+        if (crmPinInput) {
+          crmPinInput.value = "";
+          crmPinInput.focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      const unlockedId = pendingPinUnlockOrderId;
+      if (unlockedId) {
+        unlockedOrderIds.add(unlockedId);
+      }
+      closeCrmPinModal();
+      renderCrmOrders({ skipIndicatorMove: true });
+      showStoreToast("Order unlocked for editing", { checkIcon: true });
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && crmPinModal && !crmPinModal.hidden) {
+      closeCrmPinModal();
+    }
+  });
+
+  if (crmSectionTabs) {
+    crmSectionTabs.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest("button[data-crm-tab]");
+      if (!tabBtn) return;
+      setActiveCrmTab(tabBtn.dataset.crmTab);
+    });
+  }
+
+  if (crmFeedbackPane) {
+    crmFeedbackPane.addEventListener("click", (event) => {
+      const filterBtn = event.target.closest("button[data-feedback-filter]");
+      if (filterBtn) {
+        activeFeedbackFilter = filterBtn.dataset.feedbackFilter === "unread" ? "unread" : "all";
+        crmFeedbackPane.querySelectorAll("button[data-feedback-filter]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn === filterBtn);
+        });
+        renderOwnerFeedbackList();
+        return;
+      }
+
+      const readBtn = event.target.closest("button[data-feedback-read-id]");
+      if (readBtn && isOwnerMode) {
+        const fbId = readBtn.dataset.feedbackReadId;
+        const target = feedbacksList.find((item) => item.id === fbId);
+        if (!target) return;
+        target.read = true;
+        persistFeedbacksLocal();
+        renderOwnerFeedbackList();
+        void syncFeedbackPatchToFirestore(target, { read: true });
+        return;
+      }
+
+      const copyBtn = event.target.closest("button[data-feedback-copy-id]");
+      if (copyBtn && isOwnerMode) {
+        const fbId = copyBtn.dataset.feedbackCopyId;
+        const target = feedbacksList.find((item) => item.id === fbId);
+        if (!target) return;
+        copyTextToClipboard(formatFeedbackCopyText(target)).then((ok) => {
+          if (!ok) {
+            showStoreToast("Could not copy feedback.");
+            return;
+          }
+          if (copyBtn._copiedResetTimer) {
+            clearTimeout(copyBtn._copiedResetTimer);
+          }
+          copyBtn.textContent = "Copied!";
+          copyBtn.classList.add("is-copied");
+          copyBtn._copiedResetTimer = setTimeout(() => {
+            copyBtn._copiedResetTimer = null;
+            if (!copyBtn.isConnected) return;
+            copyBtn.textContent = "Copy Feedback";
+            copyBtn.classList.remove("is-copied");
+          }, 1500);
+        });
+        return;
+      }
+
+      const delBtn = event.target.closest("button[data-feedback-delete-id]");
+      if (delBtn && isOwnerMode) {
+        const fbId = delBtn.dataset.feedbackDeleteId;
+        const target = feedbacksList.find((item) => item.id === fbId);
+        if (!target) return;
+        if (!window.confirm("Delete this customer feedback entry?")) return;
+        deletedFeedbackIds.add(target.id);
+        if (target.firestoreDocId) deletedFeedbackIds.add(target.firestoreDocId);
+        feedbacksList = feedbacksList.filter((item) => item.id !== fbId);
+        persistFeedbacksLocal();
+        renderOwnerFeedbackList();
+        void syncFeedbackPatchToFirestore(target, { deleted: true });
+        showStoreToast("Feedback deleted", { checkIcon: true });
+      }
+    });
+  }
+
+  updateFeedbackUnreadBadges();
 }
 
 initCrmFeature();
