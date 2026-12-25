@@ -846,6 +846,26 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   line-height: 1.35;
   margin: 0;
 }
+.product-size-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.size-chip,
+[data-theme="dark"] .size-chip,
+[data-theme="light"] .size-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 999px;
+  background-color: #f8f4ea;
+  color: #4f4638;
+  border: 1px solid rgba(212, 162, 58, 0.55);
+}
 .menu-open-picker {
   flex: 0 0 auto;
   display: inline-flex;

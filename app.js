@@ -497,6 +497,16 @@ function formatPriceLabel(price) {
   return numeric !== null && numeric > 0 ? `₹${numeric}` : "";
 }
 
+function formatPacketSizeChipLabel(rawSize) {
+  const clean = String(rawSize || "").trim().replace(/\s+/g, " ");
+  if (!clean) return "";
+  return clean
+    .replace(/(\d+(?:\.\d+)?)\s*(?:gm|grams?)\.?(?=\s|$)/gi, "$1g")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:kg|kgs?)\.?(?=\s|$)/gi, "$1kg")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:ml)\.?(?=\s|$)/gi, "$1ml")
+    .replace(/(\d+(?:\.\d+)?)\s*(?:ltr|ltrs|liter|liters|l)\.?(?=\s|$)/gi, "$1L");
+}
+
 const ASSIGNABLE_BRAND_KEYS = ["Sawai", "Sohum", "Shreya", "Gajraj", "Rasoi", "Other Brands"];
 const DEFAULT_BRAND_SUBCATEGORIES = Object.freeze({
   Sawai: [
@@ -1377,6 +1387,20 @@ function createMenuProductRow(product, { isReordering = false, isFirst = false, 
   titleGroup.append(name);
   if (product.englishName) {
     titleGroup.append(makeElement("small", "menu-product-en", product.englishName));
+  }
+  if (!isUnavailable && availableVariants.length > 0) {
+    const chipsRow = makeElement("div", "product-size-chips");
+    chipsRow.setAttribute("aria-label", "Available packet sizes");
+    const seenChipLabels = new Set();
+    availableVariants.forEach((variant) => {
+      const chipLabel = formatPacketSizeChipLabel(variant.unit || variant.size);
+      if (!chipLabel || seenChipLabels.has(chipLabel)) return;
+      seenChipLabels.add(chipLabel);
+      chipsRow.append(makeElement("span", "size-chip", chipLabel));
+    });
+    if (chipsRow.childElementCount > 0) {
+      titleGroup.append(chipsRow);
+    }
   }
   if (isUnavailable) {
     titleGroup.append(makeElement("span", "menu-unavailable-badge", "Not Available • सध्या उपलब्ध नाही"));
