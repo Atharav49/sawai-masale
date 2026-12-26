@@ -7083,6 +7083,84 @@ body.is-owner-mode .site-header {
   color: var(--text-primary);
   border-color: var(--border-subtle);
 }
+[data-theme="light"] .owner-modal {
+  background: #fdfcf9;
+  color: #17140e;
+  border-color: #e6dfd1;
+}
+[data-theme="light"] .owner-modal .owner-modal-header {
+  border-bottom: 1px solid #e6dfd1;
+}
+[data-theme="light"] .owner-modal .owner-eyebrow {
+  color: #9a6a12;
+}
+[data-theme="light"] .owner-modal .owner-eyebrow span {
+  background: #c88a1e;
+}
+[data-theme="light"] .owner-modal h2 {
+  color: #17140e;
+}
+[data-theme="light"] .owner-modal h2 em {
+  color: #b87d14;
+}
+[data-theme="light"] .owner-modal .owner-modal-close {
+  color: #17140e;
+  border: 1px solid #d5cab6;
+  background: #fbf7ee;
+}
+[data-theme="light"] .owner-modal .owner-modal-close:hover,
+[data-theme="light"] .owner-modal .owner-modal-close:focus-visible {
+  background: #f2ebdd;
+  border-color: #c88a1e;
+}
+[data-theme="light"] .owner-modal .owner-form label {
+  color: #17140e;
+  font-weight: 600;
+}
+[data-theme="light"] .owner-modal .owner-form label span {
+  color: #c63636;
+}
+[data-theme="light"] .owner-modal .owner-form input,
+[data-theme="light"] .owner-modal .owner-form select,
+[data-theme="light"] .owner-modal .owner-form textarea {
+  background: #ffffff;
+  border: 1px solid #d5cab6;
+  color: #17140e;
+}
+[data-theme="light"] .owner-modal .owner-form input::placeholder,
+[data-theme="light"] .owner-modal .owner-form textarea::placeholder {
+  color: #7c7162;
+}
+[data-theme="light"] .owner-modal .owner-form input:focus,
+[data-theme="light"] .owner-modal .owner-form select:focus,
+[data-theme="light"] .owner-modal .owner-form textarea:focus {
+  border-color: #c88a1e;
+  box-shadow: 0 0 0 2px rgba(200, 138, 30, 0.22);
+}
+[data-theme="light"] .owner-modal .owner-form-error {
+  color: #9b1c1c;
+  background: #fef2f2;
+  border-left-color: #c63636;
+}
+[data-theme="light"] .owner-modal .owner-btn-outline {
+  color: #17140e;
+  border: 1px solid #c9bea8;
+  background: #fbf7ee;
+}
+[data-theme="light"] .owner-modal .owner-btn-outline:hover,
+[data-theme="light"] .owner-modal .owner-btn-outline:focus-visible {
+  background: #f2ebdd;
+  border-color: #b87d14;
+}
+[data-theme="light"] .owner-modal .button-gold {
+  background: #d9a53b;
+  color: #17140e;
+  font-weight: 700;
+}
+[data-theme="light"] .owner-modal .button-gold:hover,
+[data-theme="light"] .owner-modal .button-gold:focus-visible {
+  background: #e0ad42;
+}
 [data-theme="light"] .crm-overlay {
   background: radial-gradient(circle at top right, rgba(244, 197, 66, 0.14), transparent 46%), var(--bg-canvas);
   color: var(--text-primary);
