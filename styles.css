@@ -7020,6 +7020,9 @@ body.is-owner-mode .site-header {
   border-color: var(--border-subtle);
   color: var(--text-primary);
 }
+[data-theme="dark"] .crm-pin-error {
+  color: #fca5a5;
+}
 [data-theme="dark"] .crm-cancel-btn {
   background: var(--surface-card);
   border-color: var(--border-subtle);

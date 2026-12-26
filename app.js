@@ -310,6 +310,7 @@ let crmOrdersList = [];
 let crmDeletedOrderIds = new Set();
 const unlockedOrderIds = new Set();
 let pendingPinUnlockOrderId = null;
+let pendingPinUnlockAction = null;
 let activeCrmFilter = "all";
 let crmSearchQuery = "";
 let savedCrmScrollY = 0;
@@ -8021,11 +8022,15 @@ function isCrmOrderPinLocked(order) {
   return isCrmOrderFullyCompleted(order) && !unlockedOrderIds.has(order.id);
 }
 
-function openCrmPinModal(orderId) {
+function openCrmPinModal(orderId, options = {}) {
   if (!isOwnerMode || !crmPinModal || !orderId) return;
+  const { pendingAction = "edit" } = options;
   pendingPinUnlockOrderId = orderId;
+  pendingPinUnlockAction = pendingAction;
   if (crmPinOrderLabel) {
-    crmPinOrderLabel.textContent = `Enter 4-digit PIN to modify completed order #${orderId}.`;
+    crmPinOrderLabel.textContent = pendingAction === "delete"
+      ? `Enter 4-digit PIN to delete completed order #${orderId}.`
+      : `Enter 4-digit PIN to modify completed order #${orderId}.`;
   }
   if (crmPinInput) {
     crmPinInput.value = "";
@@ -8041,6 +8046,7 @@ function openCrmPinModal(orderId) {
 
 function closeCrmPinModal() {
   pendingPinUnlockOrderId = null;
+  pendingPinUnlockAction = null;
   if (!crmPinModal) return;
   crmPinModal.hidden = true;
   if (crmPinInput) crmPinInput.value = "";
@@ -8559,8 +8565,13 @@ function deleteCrmOrder(orderId) {
   if (!isOwnerMode) return;
   const target = crmOrdersList.find((item) => item.id === orderId);
   if (!target) return;
+  if (isCrmOrderPinLocked(target)) {
+    openCrmPinModal(target.id, { pendingAction: "delete" });
+    return;
+  }
   if (!window.confirm(`Delete order #${target.id} for "${target.customerName}"?`)) return;
 
+  unlockedOrderIds.delete(target.id);
   crmDeletedOrderIds.add(target.id);
   if (target.sourceLogId) {
     crmDeletedOrderIds.add(target.sourceLogId);
@@ -9477,12 +9488,17 @@ function initCrmFeature() {
       }
 
       const unlockedId = pendingPinUnlockOrderId;
+      const nextAction = pendingPinUnlockAction;
       if (unlockedId) {
         unlockedOrderIds.add(unlockedId);
       }
       closeCrmPinModal();
       renderCrmOrders({ skipIndicatorMove: true });
-      showStoreToast("Order unlocked for editing", { checkIcon: true });
+      if (nextAction === "delete" && unlockedId) {
+        deleteCrmOrder(unlockedId);
+      } else {
+        showStoreToast("Order unlocked for editing", { checkIcon: true });
+      }
     });
   }
   document.addEventListener("keydown", (event) => {
