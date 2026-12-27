@@ -1138,9 +1138,6 @@ function renderShopExecutives() {
     const row = makeElement("div", "contact-executive-row");
     const info = makeElement("div", "contact-executive-info");
     info.append(makeElement("strong", "", exec.name));
-    if (exec.role) {
-      info.append(makeElement("small", "", exec.role));
-    }
 
     if (isEditingThis) {
       const editor = makeElement("div", "executive-phone-editor");
