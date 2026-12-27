@@ -1256,7 +1256,7 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
 .footer-brand,
 .footer-contact-row,
 .footer-quick-links,
-.footer-credit {
+.footer-socials {
   position: relative;
   z-index: 2;
 }
@@ -1769,11 +1769,31 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
   font-size: 12px;
   user-select: none;
 }
-.footer-credit {
-  margin: 0;
-  color: #9E8F7E;
-  font-size: 12px;
-  line-height: 1.5;
+.footer-socials {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+.social-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(212, 162, 58, 0.45);
+  background: rgba(212, 162, 58, 0.08);
+  color: #e8c468;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.social-icon-btn:hover,
+.social-icon-btn:focus-visible {
+  transform: translateY(-2px);
+  border-color: #d4a23a;
+  background: rgba(212, 162, 58, 0.2);
+  color: #fbf7ee;
 }
 .mobile-cart-bar,
 .mobile-contact-bar { display: none; }
