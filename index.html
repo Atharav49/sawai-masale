@@ -56,10 +56,27 @@
       <span><strong>सवाई मसाले</strong><small>SAWAI MASALE</small></span>
     </a>
     <div class="header-actions">
-      <button class="header-theme-button" id="theme-toggle-btn" type="button" aria-pressed="false" aria-label="Active theme: Dark. Switch to Light theme" title="Toggle Dark / Light theme">
-        <svg class="theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <svg class="theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-        <span class="header-theme-label" id="theme-toggle-label">Dark</span>
+      <button class="sky-theme-toggle" id="theme-toggle-btn" type="button" role="switch" aria-checked="true" aria-label="Toggle dark and light theme" title="Switch to Light Mode">
+        <span class="sky-track-night" aria-hidden="true"></span>
+        <span class="sky-track-day" aria-hidden="true"></span>
+        <span class="sky-night-layer" aria-hidden="true">
+          <span class="sky-star sky-star-1"></span>
+          <span class="sky-star sky-star-2"></span>
+          <span class="sky-star sky-star-3"></span>
+          <span class="sky-star sky-star-4"></span>
+          <span class="sky-star sky-star-5"></span>
+          <span class="shooting-star"></span>
+        </span>
+        <span class="sky-day-layer" aria-hidden="true">
+          <span class="sky-cloud cloud-sm"></span>
+          <span class="sky-cloud cloud-lg"></span>
+        </span>
+        <span class="theme-orb" aria-hidden="true">
+          <span class="moon-crater crater-1"></span>
+          <span class="moon-crater crater-2"></span>
+          <span class="moon-crater crater-3"></span>
+          <span class="moon-crater crater-4"></span>
+        </span>
       </button>
       <button class="header-share-button share-store-trigger" id="header-share-btn" type="button" aria-label="Share Sawai Masale store link" title="Share Store Link">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
@@ -437,19 +454,18 @@
   <dialog class="shop-dialog feedback-modal-card" id="feedback-dialog" aria-labelledby="feedback-modal-title">
     <div class="feedback-modal-hero">
       <div class="feedback-modal-hero-top">
-        <span class="feedback-modal-pill">सवाई मसाले • Customer Voice</span>
+        <h2 class="feedback-modal-title" id="feedback-modal-title">अभिप्राय / <em>Feedback</em></h2>
         <button class="dialog-close feedback-modal-close" type="button" data-close-dialog="feedback-dialog" aria-label="Close feedback dialog">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbf7ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <h2 class="feedback-modal-title" id="feedback-modal-title">अभिप्राय / <em>Feedback</em></h2>
       <p class="feedback-modal-subtitle">तुमचा अनुभव आम्हाला अधिक उत्तम सेवा देण्यास मदत करतो.</p>
     </div>
     <form class="feedback-modal-form" id="feedback-form">
       <div class="feedback-field">
         <div class="feedback-rating-header">
           <label id="feedback-rating-label">तुमचे रेटिंग • Rating</label>
-          <span class="feedback-rating-status" id="feedback-rating-status">5 / 5 • उत्कृष्ट</span>
+          <span class="feedback-rating-status" id="feedback-rating-status" role="img" aria-label="5 out of 5 stars">&#x1F929;</span>
         </div>
         <div class="feedback-star-row" id="feedback-star-row" role="group" aria-labelledby="feedback-rating-label">
           <button type="button" class="feedback-star-btn is-active" data-rating="1" aria-pressed="true" aria-label="1 star">
@@ -471,7 +487,7 @@
       </div>
 
       <label class="feedback-field" for="feedback-brand-select">
-        <span>ब्रँड / उत्पादन • Brand or Product (Optional)</span>
+        <span>ब्रँड / Brand (Optional)</span>
         <select id="feedback-brand-select" name="brand">
           <option value="Sawai Masale" selected>Sawai Masale</option>
         </select>
@@ -487,6 +503,34 @@
       <div class="feedback-modal-actions">
         <button type="submit" class="feedback-gold-submit" id="feedback-submit-btn">अभिप्राय पाठवा / Submit Feedback</button>
         <a id="feedback-google-review-link" class="feedback-google-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Leave a Google Review ↗</a>
+      </div>
+
+      <div class="feedback-success-stage" id="feedback-success-stage" aria-live="polite" aria-hidden="true">
+        <svg class="fb-success-svg" width="110" height="110" viewBox="0 0 120 120" aria-hidden="true">
+          <g class="fb-burst-rays">
+            <g transform="rotate(0 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(22.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(45 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(67.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(90 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(112.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(135 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(157.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(180 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(202.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(225 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(247.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(270 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(292.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+            <g transform="rotate(315 60 60)"><line class="fb-burst-ray fb-ray-long" x1="60" y1="17" x2="60" y2="5"/></g>
+            <g transform="rotate(337.5 60 60)"><line class="fb-burst-ray fb-ray-short" x1="60" y1="15" x2="60" y2="9"/></g>
+          </g>
+          <circle class="fb-check-ring" cx="60" cy="60" r="38" fill="none" stroke="#28c76f" stroke-width="5" stroke-linecap="round"/>
+          <circle class="fb-check-fill" cx="60" cy="60" r="38" fill="#28c76f"/>
+          <path class="fb-check-tick" d="M43 61 L55 73 L78 48" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3 class="feedback-success-title">धन्यवाद!</h3>
+        <p class="feedback-success-subtitle">तुमचा अभिप्राय जतन झाला / Feedback Saved</p>
       </div>
     </form>
   </dialog>

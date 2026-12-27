@@ -86,7 +86,6 @@ const cartTotal = document.querySelector("#cart-total-packets");
 const cartCount = document.querySelector("#cart-count");
 const openCartButton = document.querySelector("#open-cart");
 const themeToggleBtn = document.querySelector("#theme-toggle-btn");
-const themeToggleLabel = document.querySelector("#theme-toggle-label");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const headerSearchButton = document.querySelector("#header-search-btn");
 const heroSection = document.querySelector("#home");
@@ -102,6 +101,7 @@ const feedbackRatingStatus = document.querySelector("#feedback-rating-status");
 const feedbackStarRow = document.querySelector("#feedback-star-row");
 const feedbackSubmitBtn = document.querySelector("#feedback-submit-btn");
 const feedbackSubmitStatus = document.querySelector("#feedback-submit-status");
+const feedbackSuccessStage = document.querySelector("#feedback-success-stage");
 const feedbackGoogleReviewLink = document.querySelector("#feedback-google-review-link");
 const mobileCartBar = document.querySelector("#mobile-cart-bar");
 const mobileCartBarBtn = document.querySelector("#mobile-cart-bar-btn");
@@ -1353,9 +1353,6 @@ function createCartButtonIconSvg() {
 function createMenuProductRow(product, { isReordering = false, isFirst = false, isLast = false } = {}) {
   const row = makeElement("li", `menu-product-row product-card${isReordering ? " is-reordering" : ""}`);
   row.dataset.baseId = product.baseId;
-  if (isReordering) {
-    row.draggable = true;
-  }
 
   const summary = makeElement("div", "menu-product-summary");
   const availableVariants = product.variants.filter((variant) => variant.available !== false);
@@ -2829,120 +2826,357 @@ async function saveSectionReorder(sectionOrderKey, listEl, { showToast = false }
   }
 }
 
+function triggerReorderedSettleHighlight(row) {
+  if (!row) return;
+  if (row._reorderSettleTimer) {
+    clearTimeout(row._reorderSettleTimer);
+  }
+  row.classList.remove("just-reordered");
+  void row.offsetWidth;
+  row.classList.add("just-reordered");
+  row._reorderSettleTimer = setTimeout(() => {
+    row._reorderSettleTimer = null;
+    row.classList.remove("just-reordered");
+  }, 650);
+}
+
+function animateListSiblingsFlip(listEl, mutator, { excludeEl = null } = {}) {
+  if (!listEl || typeof mutator !== "function") return;
+  const tracked = [...listEl.children].filter(
+    (el) => el !== excludeEl && el.classList.contains("menu-product-row")
+  );
+  const firstRects = new Map();
+  tracked.forEach((el) => {
+    firstRects.set(el, el.getBoundingClientRect());
+  });
+
+  mutator();
+
+  if (prefersReducedMotion()) return;
+
+  const moved = [];
+  tracked.forEach((el) => {
+    const first = firstRects.get(el);
+    if (!first) return;
+    const last = el.getBoundingClientRect();
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    el.style.transition = "none";
+    el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    moved.push(el);
+  });
+
+  if (moved.length === 0) return;
+  void listEl.offsetWidth;
+
+  requestAnimationFrame(() => {
+    moved.forEach((el) => {
+      el.style.transition = "transform 220ms cubic-bezier(0.2, 0, 0, 1)";
+      el.style.transform = "translate3d(0, 0, 0)";
+      const clearTimer = setTimeout(() => {
+        if (el.style.transition.includes("transform")) {
+          el.style.transition = "";
+          el.style.transform = "";
+        }
+      }, 240);
+      el.addEventListener(
+        "transitionend",
+        (ev) => {
+          if (ev.target !== el || ev.propertyName !== "transform") return;
+          clearTimeout(clearTimer);
+          el.style.transition = "";
+          el.style.transform = "";
+        },
+        { once: true }
+      );
+    });
+  });
+}
+
 function setupSectionReorderDragAndTouch() {
   if (!menuGrid) return;
-  let draggedRow = null;
-  let activeDragList = null;
-  let activeOrderKey = null;
+  let dragState = null;
 
-  menuGrid.addEventListener("dragstart", (event) => {
-    if (event.target.closest(".reorder-arrow-btn")) {
-      event.preventDefault();
-      return;
-    }
-    const row = event.target.closest(".menu-product-row.is-reordering");
-    if (!row || !isOwnerMode || !reorderingSectionKey) return;
-    const card = row.closest(".menu-card");
-    draggedRow = row;
-    activeDragList = row.closest(".menu-product-list");
-    activeOrderKey = card ? card.dataset.sectionOrderKey : reorderingSectionKey;
-    row.classList.add("is-dragging");
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", row.dataset.baseId || "");
-    }
-  });
+  function findDropSibling(listEl, draggedRow, placeholder, clientX, clientY) {
+    const siblings = [...listEl.children].filter(
+      (el) => el !== draggedRow && el !== placeholder && el.classList.contains("menu-product-row")
+    );
+    if (siblings.length === 0) return null;
 
-  menuGrid.addEventListener("dragover", (event) => {
-    if (!draggedRow || !activeDragList) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = "move";
-    }
-    const targetRow = event.target.closest(".menu-product-row.is-reordering");
-    if (!targetRow || targetRow === draggedRow || targetRow.parentElement !== activeDragList) return;
+    const rowRect = draggedRow.getBoundingClientRect();
+    const draggedMidY = rowRect.top + rowRect.height / 2;
+    const draggedMidX = rowRect.left + rowRect.width / 2;
+    const listRect = listEl.getBoundingClientRect();
+    const listTop = listRect.top;
+    const listLeft = listRect.left;
+    const childrenArr = [...listEl.children];
+    const placeholderIndex = childrenArr.indexOf(placeholder);
 
-    const rect = targetRow.getBoundingClientRect();
-    const shouldInsertAfter = event.clientY > rect.top + rect.height / 2;
-    if (shouldInsertAfter) {
-      activeDragList.insertBefore(draggedRow, targetRow.nextSibling);
-    } else {
-      activeDragList.insertBefore(draggedRow, targetRow);
-    }
-  });
+    // Detect if list is laid out in 2+ columns (e.g., direct desktop grid)
+    const firstLeft = Math.round(siblings[0].offsetLeft);
+    const isMultiColumn = siblings.some((sib) => Math.abs(sib.offsetLeft - firstLeft) > 20);
 
-  const finishDesktopDrag = () => {
-    if (!draggedRow) return;
-    const listEl = activeDragList;
-    const orderKey = activeOrderKey;
-    draggedRow.classList.remove("is-dragging");
-    draggedRow = null;
-    activeDragList = null;
-    activeOrderKey = null;
-    if (listEl) {
-      syncReorderArrowButtons(listEl);
-      saveSectionReorder(orderKey, listEl, { showToast: false });
-    }
-  };
-
-  menuGrid.addEventListener("drop", (event) => {
-    if (!draggedRow) return;
-    event.preventDefault();
-    finishDesktopDrag();
-  });
-
-  menuGrid.addEventListener("dragend", finishDesktopDrag);
-
-  let touchState = null;
-
-  menuGrid.addEventListener("touchstart", (event) => {
-    const handle = event.target.closest(".reorder-drag-handle");
-    if (!handle || !isOwnerMode || !reorderingSectionKey) return;
-    const row = handle.closest(".menu-product-row.is-reordering");
-    const listEl = row && row.closest(".menu-product-list");
-    const card = row && row.closest(".menu-card");
-    if (!row || !listEl || !card) return;
-
-    event.preventDefault();
-    row.classList.add("is-dragging");
-    touchState = {
-      row,
-      listEl,
-      orderKey: card.dataset.sectionOrderKey
-    };
-  }, { passive: false });
-
-  menuGrid.addEventListener("touchmove", (event) => {
-    if (!touchState || !event.touches || event.touches.length === 0) return;
-    event.preventDefault();
-    const touch = event.touches[0];
-    const siblingRows = [...touchState.listEl.querySelectorAll(".menu-product-row.is-reordering")];
-    for (const candidate of siblingRows) {
-      if (candidate === touchState.row) continue;
-      const rect = candidate.getBoundingClientRect();
-      if (touch.clientY >= rect.top && touch.clientY <= rect.bottom) {
-        const shouldInsertAfter = touch.clientY > rect.top + rect.height / 2;
-        if (shouldInsertAfter) {
-          touchState.listEl.insertBefore(touchState.row, candidate.nextSibling);
-        } else {
-          touchState.listEl.insertBefore(touchState.row, candidate);
+    if (isMultiColumn) {
+      for (const sib of siblings) {
+        const sLeft = listLeft + (sib.offsetLeft - listEl.offsetLeft);
+        const sTop = listTop + (sib.offsetTop - listEl.offsetTop);
+        const sRight = sLeft + sib.offsetWidth;
+        const sBottom = sTop + sib.offsetHeight;
+        if (draggedMidX >= sLeft && draggedMidX <= sRight && draggedMidY >= sTop && draggedMidY <= sBottom) {
+          const sibIndex = childrenArr.indexOf(sib);
+          return {
+            sibling: sib,
+            insertAfter: placeholderIndex < sibIndex
+          };
         }
-        break;
+      }
+      return null;
+    }
+
+    for (const sib of siblings) {
+      const sibIndex = childrenArr.indexOf(sib);
+      const sTop = listTop + (sib.offsetTop - listEl.offsetTop);
+      const sMidY = sTop + sib.offsetHeight / 2;
+      if (placeholderIndex < sibIndex && draggedMidY > sMidY) {
+        return { sibling: sib, insertAfter: true };
+      }
+      if (placeholderIndex > sibIndex && draggedMidY < sMidY) {
+        return { sibling: sib, insertAfter: false };
       }
     }
-  }, { passive: false });
+    return null;
+  }
 
-  const finishTouchDrag = () => {
-    if (!touchState) return;
-    const { row, listEl, orderKey } = touchState;
-    touchState = null;
-    row.classList.remove("is-dragging");
-    syncReorderArrowButtons(listEl);
-    saveSectionReorder(orderKey, listEl, { showToast: false });
-  };
+  function updateDragPositionAndSlot(state) {
+    const dx = state.currentX - state.startX;
+    const dy = state.currentY - state.startY;
+    const scaleStr = prefersReducedMotion() ? "" : " scale(1.015)";
+    state.row.style.transform = `translate3d(${dx}px, ${dy}px, 0)${scaleStr}`;
 
-  menuGrid.addEventListener("touchend", finishTouchDrag);
-  menuGrid.addEventListener("touchcancel", finishTouchDrag);
+    const match = findDropSibling(state.listEl, state.row, state.placeholder, state.currentX, state.currentY);
+    if (match) {
+      const { sibling, insertAfter } = match;
+      animateListSiblingsFlip(
+        state.listEl,
+        () => {
+          state.listEl.insertBefore(state.placeholder, insertAfter ? sibling.nextSibling : sibling);
+        },
+        { excludeEl: state.row }
+      );
+    }
+  }
+
+  function stopAutoScroll(state) {
+    if (state && state.autoScrollRaf) {
+      cancelAnimationFrame(state.autoScrollRaf);
+      state.autoScrollRaf = 0;
+    }
+  }
+
+  function runAutoScrollLoop() {
+    if (!dragState || !dragState.isActive) return;
+    const y = dragState.currentY;
+    const edge = 70;
+    const vh = window.innerHeight;
+    let speed = 0;
+    if (y < edge) {
+      speed = -Math.max(2, Math.round(((edge - y) / edge) * 14));
+    } else if (y > vh - edge) {
+      speed = Math.max(2, Math.round(((y - (vh - edge)) / edge) * 14));
+    }
+    if (speed !== 0) {
+      window.scrollBy(0, speed);
+      updateDragPositionAndSlot(dragState);
+    }
+    dragState.autoScrollRaf = requestAnimationFrame(runAutoScrollLoop);
+  }
+
+  function activateFloatingDrag(state) {
+    state.isActive = true;
+    const rect = state.row.getBoundingClientRect();
+    state.startRect = rect;
+
+    const placeholder = document.createElement("li");
+    placeholder.className = "reorder-placeholder";
+    placeholder.setAttribute("aria-hidden", "true");
+    placeholder.style.height = `${rect.height}px`;
+    placeholder.style.width = `${rect.width}px`;
+    state.placeholder = placeholder;
+
+    state.listEl.insertBefore(placeholder, state.row.nextSibling);
+    state.listEl.classList.add("is-dragging-active");
+    document.body.classList.add("is-reorder-dragging");
+
+    state.row.classList.add("is-dragging");
+    state.row.style.position = "fixed";
+    state.row.style.left = `${rect.left}px`;
+    state.row.style.top = `${rect.top}px`;
+    state.row.style.width = `${rect.width}px`;
+    state.row.style.height = `${rect.height}px`;
+    state.row.style.margin = "0";
+    state.row.style.zIndex = "1000";
+    state.row.style.pointerEvents = "none";
+    state.row.style.transition = "none";
+
+    try {
+      state.captureEl.setPointerCapture(state.pointerId);
+    } catch (err) {
+      // Ignore capture fallback if element changed
+    }
+
+    updateDragPositionAndSlot(state);
+    state.autoScrollRaf = requestAnimationFrame(runAutoScrollLoop);
+  }
+
+  function finalizePointerDrag(cancelled = false) {
+    const state = dragState;
+    if (!state) return;
+    dragState = null;
+
+    stopAutoScroll(state);
+    try {
+      if (state.captureEl && state.captureEl.hasPointerCapture(state.pointerId)) {
+        state.captureEl.releasePointerCapture(state.pointerId);
+      }
+    } catch (err) {
+      // Ignore release errors
+    }
+
+    document.body.classList.remove("is-reorder-dragging");
+    if (state.listEl) {
+      state.listEl.classList.remove("is-dragging-active");
+    }
+
+    if (!state.isActive) return;
+
+    const { row, listEl, placeholder, orderKey, startRect } = state;
+
+    const commitRestore = () => {
+      row.style.position = "";
+      row.style.left = "";
+      row.style.top = "";
+      row.style.width = "";
+      row.style.height = "";
+      row.style.margin = "";
+      row.style.zIndex = "";
+      row.style.pointerEvents = "";
+      row.style.transition = "";
+      row.style.transform = "";
+      row.classList.remove("is-dragging");
+
+      if (placeholder && placeholder.parentNode === listEl) {
+        listEl.replaceChild(row, placeholder);
+      }
+      if (!cancelled) {
+        syncReorderArrowButtons(listEl);
+        saveSectionReorder(orderKey, listEl, { showToast: false });
+        triggerReorderedSettleHighlight(row);
+      } else if (placeholder && placeholder.parentNode) {
+        placeholder.remove();
+      }
+    };
+
+    if (cancelled || prefersReducedMotion() || !placeholder || !placeholder.isConnected) {
+      commitRestore();
+      return;
+    }
+
+    const destRect = placeholder.getBoundingClientRect();
+    const targetDx = destRect.left - startRect.left;
+    const targetDy = destRect.top - startRect.top;
+    row.style.transition = "transform 200ms cubic-bezier(0.2, 0, 0, 1)";
+    row.style.transform = `translate3d(${targetDx}px, ${targetDy}px, 0) scale(1)`;
+
+    let finished = false;
+    const onDone = () => {
+      if (finished) return;
+      finished = true;
+      commitRestore();
+    };
+    const fallbackTimer = setTimeout(onDone, 220);
+    row.addEventListener(
+      "transitionend",
+      (ev) => {
+        if (ev.target !== row || ev.propertyName !== "transform") return;
+        clearTimeout(fallbackTimer);
+        onDone();
+      },
+      { once: true }
+    );
+  }
+
+  menuGrid.addEventListener("pointerdown", (event) => {
+    if (!isOwnerMode || !reorderingSectionKey) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    const row = event.target.closest(".menu-product-row.is-reordering");
+    if (!row) return;
+    const isGrip = Boolean(event.target.closest(".reorder-drag-handle"));
+    if (
+      !isGrip &&
+      event.target.closest("button, a, input, select, textarea, label, .reorder-arrow-group, .menu-product-picker, .menu-owner-actions")
+    ) {
+      return;
+    }
+
+    const listEl = row.closest(".menu-product-list");
+    const card = row.closest(".menu-card");
+    if (!listEl || !card || card.dataset.sectionOrderKey !== reorderingSectionKey) return;
+    if (dragState) return;
+
+    if (isGrip) {
+      event.preventDefault();
+    }
+
+    dragState = {
+      pointerId: event.pointerId,
+      row,
+      captureEl: row,
+      listEl,
+      orderKey: card.dataset.sectionOrderKey,
+      isGrip,
+      threshold: isGrip ? 0 : 4,
+      startX: event.clientX,
+      startY: event.clientY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+      startRect: null,
+      placeholder: null,
+      autoScrollRaf: 0,
+      isActive: false
+    };
+
+    if (isGrip) {
+      activateFloatingDrag(dragState);
+    }
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    dragState.currentX = event.clientX;
+    dragState.currentY = event.clientY;
+
+    if (!dragState.isActive) {
+      const dist = Math.hypot(dragState.currentX - dragState.startX, dragState.currentY - dragState.startY);
+      if (dist < dragState.threshold) return;
+      activateFloatingDrag(dragState);
+      return;
+    }
+
+    event.preventDefault();
+    updateDragPositionAndSlot(dragState);
+  });
+
+  window.addEventListener("pointerup", (event) => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    finalizePointerDrag(false);
+  });
+
+  window.addEventListener("pointercancel", (event) => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    finalizePointerDrag(true);
+  });
 }
 
 setupSectionReorderDragAndTouch();
@@ -3120,14 +3354,18 @@ menuGrid.addEventListener("click", async (event) => {
     const card = row && row.closest(".menu-card");
     if (!row || !listEl || !card) return;
     const direction = Number(moveArrowButton.dataset.moveDirection);
-    if (direction === -1 && row.previousElementSibling) {
-      listEl.insertBefore(row, row.previousElementSibling);
-    } else if (direction === 1 && row.nextElementSibling) {
-      listEl.insertBefore(row, row.nextElementSibling.nextSibling);
-    } else {
-      return;
-    }
+    const hasTarget = (direction === -1 && row.previousElementSibling) || (direction === 1 && row.nextElementSibling);
+    if (!hasTarget) return;
+
+    animateListSiblingsFlip(listEl, () => {
+      if (direction === -1 && row.previousElementSibling) {
+        listEl.insertBefore(row, row.previousElementSibling);
+      } else if (direction === 1 && row.nextElementSibling) {
+        listEl.insertBefore(row, row.nextElementSibling.nextSibling);
+      }
+    });
     syncReorderArrowButtons(listEl);
+    triggerReorderedSettleHighlight(row);
     const arrowBtn = row.querySelector(`button[data-move-direction="${direction}"]`);
     if (arrowBtn && !arrowBtn.disabled) {
       arrowBtn.focus({ preventScroll: true });
@@ -3520,16 +3758,12 @@ function applyStoreTheme(theme, { persist = true } = {}) {
     }
   }
   if (themeToggleBtn) {
-    themeToggleBtn.setAttribute("aria-pressed", String(nextTheme === "light"));
+    themeToggleBtn.setAttribute("aria-checked", String(nextTheme === "dark"));
+    themeToggleBtn.setAttribute("aria-label", "Toggle dark and light theme");
     themeToggleBtn.setAttribute(
-      "aria-label",
-      nextTheme === "light"
-        ? "Active theme: Light. Switch to Dark theme"
-        : "Active theme: Dark. Switch to Light theme"
+      "title",
+      nextTheme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"
     );
-  }
-  if (themeToggleLabel) {
-    themeToggleLabel.textContent = nextTheme === "light" ? "Light" : "Dark";
   }
   requestAnimationFrame(() => {
     if (typeof moveBrandIndicator === "function" && typeof getActiveBrandButton === "function") {
@@ -3555,15 +3789,16 @@ initThemeToggle();
 function setupFeedbackModal() {
   if (!feedbackDialog || !footerFeedbackBtn) return;
 
-  const FEEDBACK_RATING_LABELS = {
-    1: "1 / 5 • सुधारणा आवश्यक",
-    2: "2 / 5 • ठीक",
-    3: "3 / 5 • चांगले",
-    4: "4 / 5 • खूप छान",
-    5: "5 / 5 • उत्कृष्ट"
+  const FEEDBACK_RATING_EMOJIS = {
+    1: "\uD83D\uDE1E",
+    2: "\uD83D\uDE41",
+    3: "\uD83D\uDE10",
+    4: "\uD83D\uDE0A",
+    5: "\uD83E\uDD29"
   };
 
   let selectedFeedbackRating = 5;
+  let hoveredFeedbackRating = null;
   let feedbackAutoCloseTimer = null;
 
   function clearFeedbackAutoCloseTimer() {
@@ -3587,19 +3822,37 @@ function setupFeedbackModal() {
     feedbackSubmitStatus.classList.remove("is-error");
   }
 
-  function renderFeedbackStars(rating) {
-    selectedFeedbackRating = Math.min(5, Math.max(1, Number(rating) || 5));
+  function updateFeedbackEmojiDisplay(displayRating, { animate = false } = {}) {
+    if (!feedbackRatingStatus) return;
+    const clamped = Math.min(5, Math.max(1, Number(displayRating) || 5));
+    const nextEmoji = FEEDBACK_RATING_EMOJIS[clamped] || FEEDBACK_RATING_EMOJIS[5];
+    const changed = feedbackRatingStatus.textContent !== nextEmoji;
+    feedbackRatingStatus.textContent = nextEmoji;
+    feedbackRatingStatus.setAttribute("aria-label", `${clamped} out of 5 stars`);
+    if (animate && changed && !prefersReducedMotion()) {
+      feedbackRatingStatus.classList.remove("is-popping");
+      void feedbackRatingStatus.offsetWidth;
+      feedbackRatingStatus.classList.add("is-popping");
+    } else if (!animate) {
+      feedbackRatingStatus.classList.remove("is-popping");
+    }
+  }
+
+  function syncFeedbackStarVisuals({ animateEmoji = false } = {}) {
+    const displayRating = hoveredFeedbackRating !== null ? hoveredFeedbackRating : selectedFeedbackRating;
     if (feedbackStarRow) {
       feedbackStarRow.querySelectorAll(".feedback-star-btn").forEach((starBtn) => {
         const starValue = Number(starBtn.dataset.rating || 0);
-        const isActive = starValue <= selectedFeedbackRating;
-        starBtn.classList.toggle("is-active", isActive);
+        starBtn.classList.toggle("is-active", starValue <= displayRating);
         starBtn.setAttribute("aria-pressed", String(starValue === selectedFeedbackRating));
       });
     }
-    if (feedbackRatingStatus) {
-      feedbackRatingStatus.textContent = FEEDBACK_RATING_LABELS[selectedFeedbackRating] || `${selectedFeedbackRating} / 5`;
-    }
+    updateFeedbackEmojiDisplay(displayRating, { animate: animateEmoji });
+  }
+
+  function renderFeedbackStars(rating, { animate = false } = {}) {
+    selectedFeedbackRating = Math.min(5, Math.max(1, Number(rating) || 5));
+    syncFeedbackStarVisuals({ animateEmoji: animate });
   }
 
   function populateFeedbackBrands() {
@@ -3631,17 +3884,37 @@ function setupFeedbackModal() {
     }
   }
 
+  function resetFeedbackSuccessStage() {
+    if (!feedbackSuccessStage) return;
+    feedbackSuccessStage.classList.remove("is-active");
+    feedbackSuccessStage.setAttribute("aria-hidden", "true");
+  }
+
+  function resetFeedbackModalState() {
+    clearFeedbackAutoCloseTimer();
+    hideFeedbackStatus();
+    resetFeedbackSuccessStage();
+    hoveredFeedbackRating = null;
+    renderFeedbackStars(5, { animate: false });
+    if (feedbackBrandSelect) feedbackBrandSelect.value = "Sawai Masale";
+    if (feedbackCommentInput) feedbackCommentInput.value = "";
+    if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+  }
+
+  function playFeedbackSuccessStage() {
+    if (!feedbackSuccessStage) return;
+    feedbackSuccessStage.classList.remove("is-active");
+    void feedbackSuccessStage.offsetWidth;
+    feedbackSuccessStage.classList.add("is-active");
+    feedbackSuccessStage.setAttribute("aria-hidden", "false");
+  }
+
   populateFeedbackBrands();
   configureGoogleReviewSlot();
   renderFeedbackStars(5);
 
   footerFeedbackBtn.addEventListener("click", () => {
-    clearFeedbackAutoCloseTimer();
-    hideFeedbackStatus();
-    if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
-    renderFeedbackStars(5);
-    if (feedbackBrandSelect) feedbackBrandSelect.value = "Sawai Masale";
-    if (feedbackCommentInput) feedbackCommentInput.value = "";
+    resetFeedbackModalState();
     configureGoogleReviewSlot();
     feedbackDialog.showModal();
   });
@@ -3651,7 +3924,23 @@ function setupFeedbackModal() {
       const starBtn = event.target.closest(".feedback-star-btn");
       if (!starBtn) return;
       hideFeedbackStatus();
-      renderFeedbackStars(starBtn.dataset.rating);
+      hoveredFeedbackRating = null;
+      renderFeedbackStars(starBtn.dataset.rating, { animate: true });
+    });
+
+    feedbackStarRow.addEventListener("mouseover", (event) => {
+      const starBtn = event.target.closest(".feedback-star-btn");
+      if (!starBtn) return;
+      const hoverVal = Math.min(5, Math.max(1, Number(starBtn.dataset.rating) || 5));
+      if (hoverVal === hoveredFeedbackRating) return;
+      hoveredFeedbackRating = hoverVal;
+      syncFeedbackStarVisuals({ animateEmoji: true });
+    });
+
+    feedbackStarRow.addEventListener("mouseleave", () => {
+      if (hoveredFeedbackRating === null) return;
+      hoveredFeedbackRating = null;
+      syncFeedbackStarVisuals({ animateEmoji: true });
     });
   }
 
@@ -3663,8 +3952,7 @@ function setupFeedbackModal() {
   });
 
   feedbackDialog.addEventListener("close", () => {
-    clearFeedbackAutoCloseTimer();
-    if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+    resetFeedbackModalState();
   });
 
   if (feedbackForm) {
@@ -3681,24 +3969,31 @@ function setupFeedbackModal() {
 
       if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = true;
       clearFeedbackAutoCloseTimer();
+      hideFeedbackStatus();
 
-      await submitCustomerFeedback({
-        rating: Math.round(numericRating),
-        brand: brandLabel || "Sawai Masale",
-        comment: noteText
-      });
+      try {
+        await submitCustomerFeedback({
+          rating: Math.round(numericRating),
+          brand: brandLabel || "Sawai Masale",
+          comment: noteText
+        });
+      } catch (error) {
+        if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
+        showFeedbackStatus("अभिप्राय जतन करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.", true);
+        return;
+      }
 
-      if (feedbackCommentInput) feedbackCommentInput.value = "";
-      showFeedbackStatus("धन्यवाद! तुमचा अभिप्राय जतन झाला आहे. • Thank you! Your feedback has been saved.");
+      playFeedbackSuccessStage();
 
+      const holdMs = prefersReducedMotion() ? 1600 : 2800;
       feedbackAutoCloseTimer = setTimeout(() => {
         feedbackAutoCloseTimer = null;
         if (feedbackDialog && feedbackDialog.open) {
           feedbackDialog.close();
+        } else {
+          resetFeedbackModalState();
         }
-        hideFeedbackStatus();
-        if (feedbackSubmitBtn) feedbackSubmitBtn.disabled = false;
-      }, 1250);
+      }, holdMs);
     });
   }
 }
