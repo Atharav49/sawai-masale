@@ -86,6 +86,7 @@ const cartTotal = document.querySelector("#cart-total-packets");
 const cartCount = document.querySelector("#cart-count");
 const openCartButton = document.querySelector("#open-cart");
 const themeToggleBtn = document.querySelector("#theme-toggle-btn");
+const themeToggleLabel = document.querySelector("#theme-toggle-label");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const headerSearchButton = document.querySelector("#header-search-btn");
 const heroSection = document.querySelector("#home");
@@ -3758,12 +3759,16 @@ function applyStoreTheme(theme, { persist = true } = {}) {
     }
   }
   if (themeToggleBtn) {
-    themeToggleBtn.setAttribute("aria-checked", String(nextTheme === "dark"));
-    themeToggleBtn.setAttribute("aria-label", "Toggle dark and light theme");
+    themeToggleBtn.setAttribute("aria-pressed", String(nextTheme === "light"));
     themeToggleBtn.setAttribute(
-      "title",
-      nextTheme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"
+      "aria-label",
+      nextTheme === "light"
+        ? "Active theme: Light. Switch to Dark theme"
+        : "Active theme: Dark. Switch to Light theme"
     );
+  }
+  if (themeToggleLabel) {
+    themeToggleLabel.textContent = nextTheme === "light" ? "Light" : "Dark";
   }
   requestAnimationFrame(() => {
     if (typeof moveBrandIndicator === "function" && typeof getActiveBrandButton === "function") {
