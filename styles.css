@@ -990,7 +990,20 @@ h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.35; }
 .about-inner .eyebrow span { background: #D99B26; }
 .about-inner h2 { margin: 0; font-size: clamp(24px, 3.2vw, 36px); line-height: 1.32; color: #FAF6F0; }
 .about-inner h2 em { color: #E8AE38; }
-.about-copy { max-width: 650px; margin: 14px 0 0; color: #EAE2D6; font-size: 16px; line-height: 1.75; }
+.about-copy { max-width: 650px; margin: 14px 0 12px; color: #EAE2D6; font-size: 16px; line-height: 1.7; }
+.heritage-tagline,
+[data-theme="dark"] .heritage-tagline,
+[data-theme="light"] .heritage-tagline {
+  max-width: 650px;
+  margin: 0;
+  color: #FAF6F0;
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+.heritage-tagline strong {
+  font-weight: 700;
+  color: #FAF6F0;
+}
 .about-aside {
   grid-column: 2;
   display: flex;
