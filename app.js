@@ -141,15 +141,17 @@ const ownerNoteError = document.querySelector("#owner-note-error");
 const ownerReportBtn = document.querySelector("#owner-report-btn");
 const ownerCrmBtn = document.querySelector("#owner-crm-btn");
 const ownerReportModal = document.querySelector("#owner-report-modal");
+const reportSegmentedToggle = document.querySelector("#report-segmented-toggle");
 const reportTabButtons = document.querySelectorAll(".report-tab-btn");
 const downloadReportCsvBtn = document.querySelector("#download-report-csv-btn");
 const reportStatusMsg = document.querySelector("#report-status-msg");
+const reportChartTitle = document.querySelector("#report-chart-title");
+const reportChartTooltip = document.querySelector("#report-chart-tooltip");
+const reportChartContainer = document.querySelector("#report-chart-container");
 const reportTotalVisits = document.querySelector("#report-total-visits");
 const reportTotalOrders = document.querySelector("#report-total-orders");
 const reportConversionRate = document.querySelector("#report-conversion-rate");
 const reportTotalRevenue = document.querySelector("#report-total-revenue");
-const reportDailyTbody = document.querySelector("#report-daily-tbody");
-const reportOrdersList = document.querySelector("#report-orders-list");
 const ownerSeedCatalogBtn = document.querySelector("#owner-seed-catalog-btn");
 const ownerLogoutBtn = document.querySelector("#owner-logout-btn");
 const contactShopHours = document.querySelector("#contact-shop-hours");
@@ -4903,18 +4905,393 @@ function logWhatsAppOrder(order) {
   });
 }
 
+const REPORT_WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const REPORT_MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function getLatestCompletedWeekRange(referenceDate = new Date()) {
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const currentWeekSunday = new Date(today);
+  currentWeekSunday.setDate(today.getDate() - today.getDay()); // Sun = 0
+
+  const weekStart = new Date(currentWeekSunday);
+  weekStart.setDate(currentWeekSunday.getDate() - 7); // Previous Sunday (e.g., 20/12/26)
+
+  const weekEnd = new Date(currentWeekSunday);
+  weekEnd.setDate(currentWeekSunday.getDate() - 1);   // Previous Saturday (e.g., 26/12/26)
+
+  return { weekStart, weekEnd };
+}
+
+function formatReportDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatReportDisplayDate(dateOrKey) {
+  if (dateOrKey instanceof Date) {
+    const d = String(dateOrKey.getDate()).padStart(2, "0");
+    const m = String(dateOrKey.getMonth() + 1).padStart(2, "0");
+    const y = String(dateOrKey.getFullYear()).slice(-2);
+    return `${d}/${m}/${y}`;
+  }
+  const clean = String(dateOrKey || "").trim();
+  const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1].slice(-2)}`;
+  }
+  return clean;
+}
+
+function getISTWeekdayIndexFromDateKey(dateKey) {
+  const clean = String(dateKey || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return 0;
+  const dt = new Date(`${clean}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return 0;
+  return dt.getUTCDay(); // 0 = Sun ... 6 = Sat
+}
+
+function renderReportWeeklyBarChart(weekRows, weekRange = getLatestCompletedWeekRange()) {
+  if (!reportChartContainer) return;
+  const { weekStart, weekEnd } = weekRange;
+  const slots = REPORT_WEEKDAY_LABELS.map((label, idx) => {
+    const slotDate = new Date(weekStart);
+    slotDate.setDate(weekStart.getDate() + idx);
+    const dateKey = formatReportDateKey(slotDate);
+    return {
+      label,
+      date: dateKey,
+      displayDate: formatReportDisplayDate(slotDate),
+      visits: 0
+    };
+  });
+
+  const rowsByDate = new Map();
+  weekRows.forEach((row) => {
+    if (row && row.date) {
+      rowsByDate.set(String(row.date), (rowsByDate.get(String(row.date)) || 0) + (Number(row.visits) || 0));
+    }
+  });
+
+  slots.forEach((slot) => {
+    if (rowsByDate.has(slot.date)) {
+      slot.visits = rowsByDate.get(slot.date);
+    }
+  });
+
+  const maxVisits = Math.max(...slots.map((s) => s.visits), 0);
+  let peakIndex = -1;
+  if (maxVisits > 0) {
+    peakIndex = slots.findIndex((s) => s.visits === maxVisits);
+  }
+
+  if (reportChartTitle) {
+    reportChartTitle.textContent = `Weekly Visitors (${formatReportDisplayDate(weekStart)} – ${formatReportDisplayDate(weekEnd)})`;
+  }
+  if (reportChartTooltip) {
+    if (peakIndex >= 0) {
+      const peak = slots[peakIndex];
+      reportChartTooltip.textContent = `${peak.label} · ${peak.displayDate}: ${peak.visits} ${peak.visits === 1 ? "visitor" : "visitors"}`;
+    } else {
+      reportChartTooltip.textContent = "Tap a bar for daily count";
+    }
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "report-chart-svg");
+  svg.setAttribute("viewBox", "0 0 360 185");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Weekly website visitors bar chart from Sunday to Saturday");
+
+  const padLeft = 10;
+  const plotWidth = 340;
+  const baseTop = 26;
+  const baselineY = 148;
+  const maxBarH = baselineY - baseTop;
+
+  [baseTop, Math.round(baseTop + maxBarH / 3), Math.round(baseTop + (maxBarH * 2) / 3)].forEach((gy) => {
+    const grid = document.createElementNS(svgNS, "line");
+    grid.setAttribute("class", "report-chart-gridline");
+    grid.setAttribute("x1", String(padLeft));
+    grid.setAttribute("y1", String(gy));
+    grid.setAttribute("x2", String(padLeft + plotWidth));
+    grid.setAttribute("y2", String(gy));
+    svg.append(grid);
+  });
+
+  const baseLine = document.createElementNS(svgNS, "line");
+  baseLine.setAttribute("class", "report-chart-baseline");
+  baseLine.setAttribute("x1", String(padLeft));
+  baseLine.setAttribute("y1", String(baselineY));
+  baseLine.setAttribute("x2", String(padLeft + plotWidth));
+  baseLine.setAttribute("y2", String(baselineY));
+  svg.append(baseLine);
+
+  const slotW = plotWidth / slots.length;
+  const barW = 26;
+  const labelEls = [];
+
+  slots.forEach((slot, idx) => {
+    const cx = padLeft + slotW * idx + slotW / 2;
+    const x = cx - barW / 2;
+
+    if (slot.visits > 0 && maxVisits > 0) {
+      const h = Math.max(10, Math.round((slot.visits / maxVisits) * (maxBarH - 12)));
+      const y = baselineY - h;
+      const r = Math.min(6, h / 2);
+      const barPath = document.createElementNS(svgNS, "path");
+      barPath.setAttribute("class", "report-bar-shape");
+      barPath.style.animationDelay = `${idx * 35}ms`;
+      barPath.setAttribute(
+        "d",
+        `M ${x},${baselineY} L ${x},${y + r} Q ${x},${y} ${x + r},${y} L ${x + barW - r},${y} Q ${x + barW},${y} ${x + barW},${y + r} L ${x + barW},${baselineY} Z`
+      );
+      barPath.setAttribute("fill", idx === peakIndex ? "#b8841e" : "#d4a23a");
+      svg.append(barPath);
+
+      const valText = document.createElementNS(svgNS, "text");
+      valText.setAttribute("class", "report-chart-val-label");
+      valText.setAttribute("x", String(cx));
+      valText.setAttribute("y", String(Math.max(14, y - 6)));
+      valText.setAttribute("text-anchor", "middle");
+      valText.textContent = String(slot.visits);
+      svg.append(valText);
+    } else {
+      const stub = document.createElementNS(svgNS, "rect");
+      stub.setAttribute("x", String(x));
+      stub.setAttribute("y", String(baselineY - 3));
+      stub.setAttribute("width", String(barW));
+      stub.setAttribute("height", "3");
+      stub.setAttribute("rx", "1.5");
+      stub.setAttribute("fill", "rgba(212, 162, 58, 0.35)");
+      svg.append(stub);
+    }
+
+    const axisLabel = document.createElementNS(svgNS, "text");
+    axisLabel.setAttribute("class", `report-chart-axis-label${idx === peakIndex ? " is-active" : ""}`);
+    axisLabel.setAttribute("x", String(cx));
+    axisLabel.setAttribute("y", "169");
+    axisLabel.setAttribute("text-anchor", "middle");
+    axisLabel.textContent = slot.label;
+    svg.append(axisLabel);
+    labelEls.push(axisLabel);
+
+    const hitRect = document.createElementNS(svgNS, "rect");
+    hitRect.setAttribute("class", "report-bar-hit");
+    hitRect.setAttribute("x", String(padLeft + slotW * idx));
+    hitRect.setAttribute("y", "10");
+    hitRect.setAttribute("width", String(slotW));
+    hitRect.setAttribute("height", "168");
+    const showTip = () => {
+      labelEls.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+      if (reportChartTooltip) {
+        reportChartTooltip.textContent = `${slot.label} · ${slot.displayDate}: ${slot.visits} ${slot.visits === 1 ? "visitor" : "visitors"}`;
+      }
+    };
+    hitRect.addEventListener("mouseenter", showTip);
+    hitRect.addEventListener("click", showTip);
+    svg.append(hitRect);
+  });
+
+  reportChartContainer.replaceChildren(svg);
+}
+
+function renderReportMonthlyLineChart(yearRows, yearStr) {
+  if (!reportChartContainer) return;
+  const monthBuckets = REPORT_MONTH_LABELS.map((label) => ({ label, visits: 0 }));
+
+  yearRows.forEach((row) => {
+    const cleanDate = String(row.date || "");
+    if (!cleanDate.startsWith(`${yearStr}-`)) return;
+    const monthNum = parseInt(cleanDate.slice(5, 7), 10);
+    if (monthNum >= 1 && monthNum <= 12) {
+      monthBuckets[monthNum - 1].visits += Number(row.visits) || 0;
+    }
+  });
+
+  const maxVisits = Math.max(...monthBuckets.map((m) => m.visits), 0);
+  const currentMonthIdx = Math.min(11, Math.max(0, parseInt(getISTDateKey(0).slice(5, 7), 10) - 1));
+  let peakIndex = -1;
+  if (maxVisits > 0) {
+    peakIndex = monthBuckets.findIndex((m) => m.visits === maxVisits);
+  }
+  const initialFocusIdx = peakIndex >= 0 ? peakIndex : currentMonthIdx;
+
+  if (reportChartTitle) {
+    reportChartTitle.textContent = `${yearStr} Monthly Visitors (Jan – Dec)`;
+  }
+  if (reportChartTooltip) {
+    const focus = monthBuckets[initialFocusIdx];
+    reportChartTooltip.textContent = `${focus.label} ${yearStr}: ${focus.visits} ${focus.visits === 1 ? "visitor" : "visitors"}`;
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "report-chart-svg");
+  svg.setAttribute("viewBox", "0 0 360 185");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Monthly website visitors line chart from January to December");
+
+  const defs = document.createElementNS(svgNS, "defs");
+  const grad = document.createElementNS(svgNS, "linearGradient");
+  grad.setAttribute("id", "reportMonthlyAreaGrad");
+  grad.setAttribute("x1", "0");
+  grad.setAttribute("y1", "0");
+  grad.setAttribute("x2", "0");
+  grad.setAttribute("y2", "1");
+  const stop1 = document.createElementNS(svgNS, "stop");
+  stop1.setAttribute("offset", "0%");
+  stop1.setAttribute("stop-color", "#d4a23a");
+  stop1.setAttribute("stop-opacity", "0.24");
+  const stop2 = document.createElementNS(svgNS, "stop");
+  stop2.setAttribute("offset", "100%");
+  stop2.setAttribute("stop-color", "#d4a23a");
+  stop2.setAttribute("stop-opacity", "0");
+  grad.append(stop1, stop2);
+  defs.append(grad);
+  svg.append(defs);
+
+  const padLeft = 18;
+  const padRight = 342;
+  const plotW = padRight - padLeft;
+  const baseTop = 24;
+  const baselineY = 148;
+  const maxLineH = baselineY - baseTop - 8;
+
+  [baseTop, Math.round(baseTop + (baselineY - baseTop) / 3), Math.round(baseTop + ((baselineY - baseTop) * 2) / 3)].forEach((gy) => {
+    const grid = document.createElementNS(svgNS, "line");
+    grid.setAttribute("class", "report-chart-gridline");
+    grid.setAttribute("x1", String(padLeft - 4));
+    grid.setAttribute("y1", String(gy));
+    grid.setAttribute("x2", String(padRight + 4));
+    grid.setAttribute("y2", String(gy));
+    svg.append(grid);
+  });
+
+  const baseLine = document.createElementNS(svgNS, "line");
+  baseLine.setAttribute("class", "report-chart-baseline");
+  baseLine.setAttribute("x1", String(padLeft - 4));
+  baseLine.setAttribute("y1", String(baselineY));
+  baseLine.setAttribute("x2", String(padRight + 4));
+  baseLine.setAttribute("y2", String(baselineY));
+  svg.append(baseLine);
+
+  const stepX = plotW / (monthBuckets.length - 1);
+  const points = monthBuckets.map((bucket, idx) => {
+    const x = +(padLeft + stepX * idx).toFixed(1);
+    const y = maxVisits > 0
+      ? +(baselineY - (bucket.visits / maxVisits) * maxLineH).toFixed(1)
+      : baselineY;
+    return { x, y, ...bucket, idx };
+  });
+
+  const lineD = points.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x},${pt.y}`).join(" ");
+  const areaD = `${lineD} L ${points[points.length - 1].x},${baselineY} L ${points[0].x},${baselineY} Z`;
+
+  const areaPath = document.createElementNS(svgNS, "path");
+  areaPath.setAttribute("class", "report-line-area");
+  areaPath.setAttribute("d", areaD);
+  areaPath.setAttribute("fill", "url(#reportMonthlyAreaGrad)");
+  svg.append(areaPath);
+
+  let totalPathLen = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    totalPathLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+  const dashLen = Math.max(400, Math.ceil(totalPathLen) + 8);
+
+  const linePath = document.createElementNS(svgNS, "path");
+  linePath.setAttribute("class", "report-line-path");
+  linePath.setAttribute("d", lineD);
+  linePath.style.strokeDasharray = String(dashLen);
+  linePath.style.strokeDashoffset = String(dashLen);
+  svg.append(linePath);
+
+  const dotEls = [];
+  const labelEls = [];
+
+  points.forEach((pt) => {
+    const dot = document.createElementNS(svgNS, "circle");
+    dot.setAttribute("class", `report-line-dot${pt.idx === initialFocusIdx ? " is-active" : ""}`);
+    dot.setAttribute("cx", String(pt.x));
+    dot.setAttribute("cy", String(pt.y));
+    dot.setAttribute("r", pt.idx === initialFocusIdx ? "5" : "3.8");
+    svg.append(dot);
+    dotEls.push(dot);
+
+    const label = document.createElementNS(svgNS, "text");
+    label.setAttribute("class", `report-chart-axis-label report-chart-axis-label--month${pt.idx === initialFocusIdx ? " is-active" : ""}`);
+    label.setAttribute("x", String(pt.x));
+    label.setAttribute("y", "169");
+    label.setAttribute("text-anchor", "middle");
+    label.textContent = pt.label;
+    svg.append(label);
+    labelEls.push(label);
+
+    const hit = document.createElementNS(svgNS, "circle");
+    hit.setAttribute("class", "report-dot-hit");
+    hit.setAttribute("cx", String(pt.x));
+    hit.setAttribute("cy", String(pt.y));
+    hit.setAttribute("r", "13");
+    const activateMonth = () => {
+      dotEls.forEach((d, i) => {
+        d.classList.toggle("is-active", i === pt.idx);
+        d.setAttribute("r", i === pt.idx ? "5" : "3.8");
+      });
+      labelEls.forEach((l, i) => l.classList.toggle("is-active", i === pt.idx));
+      if (reportChartTooltip) {
+        reportChartTooltip.textContent = `${pt.label} ${yearStr}: ${pt.visits} ${pt.visits === 1 ? "visitor" : "visitors"}`;
+      }
+    };
+    hit.addEventListener("mouseenter", activateMonth);
+    hit.addEventListener("click", activateMonth);
+    svg.append(hit);
+  });
+
+  reportChartContainer.replaceChildren(svg);
+}
+
 async function loadOwnerStoreReport(rangeDays = currentReportRange) {
   currentReportRange = rangeDays === 30 ? 30 : 7;
+  const isMonthlyMode = currentReportRange === 30;
+  if (reportSegmentedToggle) {
+    reportSegmentedToggle.classList.toggle("is-monthly", isMonthlyMode);
+  }
   reportTabButtons.forEach((btn) => {
     const isActive = Number(btn.dataset.range) === currentReportRange;
     btn.classList.toggle("is-active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
     btn.setAttribute("aria-pressed", String(isActive));
   });
+
+  const weeklyRange = getLatestCompletedWeekRange();
+  const weekStartKey = formatReportDateKey(weeklyRange.weekStart);
+  const weekEndKey = formatReportDateKey(weeklyRange.weekEnd);
 
   if (!firestoreDb) {
     if (reportStatusMsg) {
       reportStatusMsg.textContent = "Configure FIREBASE_CONFIG to view live Firestore analytics.";
       reportStatusMsg.hidden = false;
+    }
+    if (isMonthlyMode) {
+      renderReportMonthlyLineChart([], getISTDateKey(0).slice(0, 4));
+    } else {
+      const emptyWeek = REPORT_WEEKDAY_LABELS.map((dayLabel, idx) => {
+        const dt = new Date(weeklyRange.weekStart);
+        dt.setDate(weeklyRange.weekStart.getDate() + idx);
+        return {
+          date: formatReportDateKey(dt),
+          displayDate: formatReportDisplayDate(dt),
+          dayLabel,
+          visits: 0,
+          orders: 0,
+          revenue: 0
+        };
+      });
+      currentReportRows = emptyWeek;
+      renderReportWeeklyBarChart(emptyWeek, weeklyRange);
     }
     return;
   }
@@ -4924,18 +5301,23 @@ async function loadOwnerStoreReport(rangeDays = currentReportRange) {
     reportStatusMsg.hidden = false;
   }
 
-  const startDateKey = getISTDateKey(-(currentReportRange - 1));
+  const todayKey = getISTDateKey(0);
+  const currentYear = todayKey.slice(0, 4);
+  const startDateKey = isMonthlyMode ? `${currentYear}-01-01` : weekStartKey;
+  const endDateKey = isMonthlyMode ? todayKey : weekEndKey;
 
   try {
-    const [dailySnap, ordersSnap] = await Promise.all([
-      firestoreDb.collection("analytics_daily").where("date", ">=", startDateKey).get(),
-      firestoreDb.collection("orders_log").where("date", ">=", startDateKey).get()
-    ]);
+    const dailySnap = await firestoreDb
+      .collection("analytics_daily")
+      .where("date", ">=", startDateKey)
+      .where("date", "<=", endDateKey)
+      .get();
 
     const dailyByDate = new Map();
     dailySnap.docs.forEach((doc) => {
       const data = doc.data() || {};
       const key = String(data.date || doc.id);
+      if (key < startDateKey || key > endDateKey) return;
       dailyByDate.set(key, {
         date: key,
         visits: Number(data.visits) || 0,
@@ -4944,11 +5326,34 @@ async function loadOwnerStoreReport(rangeDays = currentReportRange) {
       });
     });
 
-    const rows = [];
-    for (let offset = 0; offset < currentReportRange; offset += 1) {
-      const dateKey = getISTDateKey(-offset);
-      const entry = dailyByDate.get(dateKey) || { date: dateKey, visits: 0, orders: 0, revenue: 0 };
-      rows.push(entry);
+    let rows = [];
+    if (isMonthlyMode) {
+      const daysLimit = 366;
+      for (let offset = 0; offset < daysLimit; offset += 1) {
+        const dateKey = getISTDateKey(-offset);
+        if (dateKey < startDateKey) break;
+        const entry = dailyByDate.get(dateKey) || { date: dateKey, visits: 0, orders: 0, revenue: 0 };
+        rows.push(entry);
+      }
+      // Include any extra docs inside current year not captured above
+      dailyByDate.forEach((entry, dateKey) => {
+        if (dateKey >= startDateKey && dateKey <= endDateKey && !rows.some((r) => r.date === dateKey)) {
+          rows.push(entry);
+        }
+      });
+      rows.sort((a, b) => b.date.localeCompare(a.date));
+    } else {
+      for (let idx = 0; idx < 7; idx += 1) {
+        const dt = new Date(weeklyRange.weekStart);
+        dt.setDate(weeklyRange.weekStart.getDate() + idx);
+        const dateKey = formatReportDateKey(dt);
+        const entry = dailyByDate.get(dateKey) || { date: dateKey, visits: 0, orders: 0, revenue: 0 };
+        rows.push({
+          ...entry,
+          dayLabel: REPORT_WEEKDAY_LABELS[idx],
+          displayDate: formatReportDisplayDate(dt)
+        });
+      }
     }
     currentReportRows = rows;
 
@@ -4967,62 +5372,10 @@ async function loadOwnerStoreReport(rangeDays = currentReportRange) {
     if (reportConversionRate) reportConversionRate.textContent = conversion;
     if (reportTotalRevenue) reportTotalRevenue.textContent = `₹${totals.revenue}`;
 
-    if (reportDailyTbody) {
-      reportDailyTbody.replaceChildren();
-      rows.forEach((row) => {
-        const tr = document.createElement("tr");
-        tr.append(
-          makeElement("td", "", row.date),
-          makeElement("td", "", String(row.visits)),
-          makeElement("td", "", String(row.orders)),
-          makeElement("td", "", `₹${row.revenue}`)
-        );
-        reportDailyTbody.append(tr);
-      });
-    }
-
-    const recentOrders = ordersSnap.docs
-      .map((doc) => doc.data() || {})
-      .filter((order) => order.entryType !== "customer_feedback")
-      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-      .slice(0, 25);
-
-    if (reportOrdersList) {
-      reportOrdersList.replaceChildren();
-      if (recentOrders.length === 0) {
-        reportOrdersList.append(makeElement("p", "report-empty-note", "No WhatsApp orders recorded in this period yet."));
-      } else {
-        recentOrders.forEach((order) => {
-          const card = makeElement("div", "report-order-row");
-          const leftGroup = makeElement("div", "report-order-left");
-          const waBadge = makeElement("span", "report-order-wa-icon");
-          waBadge.setAttribute("aria-hidden", "true");
-          const svgNS = "http://www.w3.org/2000/svg";
-          const waSvg = document.createElementNS(svgNS, "svg");
-          waSvg.setAttribute("width", "14");
-          waSvg.setAttribute("height", "14");
-          waSvg.setAttribute("viewBox", "0 0 24 24");
-          waSvg.setAttribute("fill", "none");
-          waSvg.setAttribute("stroke", "currentColor");
-          waSvg.setAttribute("stroke-width", "2.1");
-          waSvg.setAttribute("stroke-linecap", "round");
-          waSvg.setAttribute("stroke-linejoin", "round");
-          const waPath = document.createElementNS(svgNS, "path");
-          waPath.setAttribute("d", "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z");
-          waSvg.append(waPath);
-          waBadge.append(waSvg);
-
-          const info = makeElement("div", "report-order-info");
-          info.append(makeElement("strong", "", `${order.customerName || "Customer"} · ${order.date || ""}`));
-          const itemLabel = `${order.itemCount || 0} ${order.itemCount === 1 ? "packet" : "packets"}`;
-          info.append(makeElement("small", "", order.summary ? `${itemLabel} — ${order.summary}` : itemLabel));
-          leftGroup.append(waBadge, info);
-
-          const totalText = Number(order.totalAmount) > 0 ? `₹${order.totalAmount}` : itemLabel;
-          card.append(leftGroup, makeElement("span", "report-order-total", totalText));
-          reportOrdersList.append(card);
-        });
-      }
+    if (isMonthlyMode) {
+      renderReportMonthlyLineChart(rows, currentYear);
+    } else {
+      renderReportWeeklyBarChart(rows, weeklyRange);
     }
 
     if (reportStatusMsg) reportStatusMsg.hidden = true;
